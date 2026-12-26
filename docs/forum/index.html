@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>知行讨论区</title>
+<style>
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{max-width:990px;margin:auto;padding:24px;color:#173938;background:#f6f7f3;font:16px/1.65 system-ui,sans-serif}
+h1,h2,p{margin:0 0 12px}h2{font-size:19px}
+header,form,nav{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
+header{justify-content:space-between;align-items:center;border-bottom:2px solid #196659}
+section{margin-top:24px}
+label{display:grid;gap:4px;min-width:0;flex:1 1 130px}
+input,select,button,textarea{font:inherit;min-width:0;max-width:100%;padding:7px 10px;border:1px solid #a6b9b2;border-radius:6px;background:white;color:inherit}
+button{background:#166454;color:white;cursor:pointer}button:disabled{opacity:.5}
+.wide{flex-basis:100%}textarea{resize:vertical}
+output{display:block;color:#86400e;margin-top:10px;overflow-wrap:anywhere}
+article{margin:14px 0;background:white;border-left:3px solid #307c70;padding:16px;overflow-wrap:anywhere}
+article p{white-space:pre-wrap}article button{background:white;color:#93371c;margin-left:12px}
+small{color:#436862}nav{align-items:center}
+</style>
+<header><h1>知行讨论区</h1><span id="identity">访客</span></header>
+<section>
+<form id="account">
+<label>用户名<input name="name" pattern="[a-zA-Z0-9_]{2,24}" placeholder="2–24 位字母、数字或下划线" required></label>
+<label>练习密码<input name="password" type="password" minlength="8" maxlength="100" autocomplete="off" required placeholder="至少 8 位，勿用真实密码"></label>
+<button value="session">登录</button><button value="users">注册</button>
+</form>
+<button id="logout" hidden>退出登录</button>
+<output id="notice"></output>
+</section>
+<section id="composer" hidden>
+<h2>发布讨论</h2>
+<form id="write">
+<label>分区<select name="board"><option>Python</option><option>AI</option><option>项目</option></select></label>
+<label>标题<input name="title" maxlength="80" required></label>
+<label class="wide">正文<textarea name="body" maxlength="2000" required></textarea></label>
+<button>发布</button>
+</form>
+</section>
+<section>
+<h2>浏览帖子</h2>
+<form id="filters">
+<label>标题包含<input name="q" maxlength="80"></label>
+<label>作者<input name="author"></label>
+<label>分区<select name="board"><option value="">全部</option><option>Python</option><option>AI</option><option>项目</option></select></label>
+<label>排序<select name="sort"><option value="new">最新</option><option value="length">正文最长</option></select></label>
+<button>查询</button>
+</form>
+<output id="status"></output>
+<div id="list"></div>
+<nav><button id="prev">上一页</button><button id="next">下一页</button></nav>
+</section>
+<script>
+const el = id => document.getElementById(id);
+const fields = form => Object.fromEntries(new FormData(form));
+let user = null, page = 1, version = 0;
+let filters = new URLSearchParams();
+
+// 一次负责一种转换：对象 → JSON 请求 → 响应对象。
+async function api(path, method="GET", data) {
+  const options = {method};
+  if (data) {
+    options.headers = {"Content-Type":"application/json"};
+    options.body = JSON.stringify(data);
+  }
+  const res = await fetch("/api/" + path, options);
+  const value = await res.json();
+  if (!res.ok) {
+    if (res.status === 401) identify(null);
+    throw Error(res.status + " " + (typeof value.detail === "string" ? value.detail : "检查输入字段、长度和空白"));
+  }
+  return value;
+}
+function identify(person) {
+  user = person;
+  el("identity").textContent = user ? "当前用户 · " + user.name : "访客";
+  el("account").hidden = Boolean(user);
+  el("logout").hidden = el("composer").hidden = !user;
+  if (!user) el("write").reset();
+}
+async function action(button, task) {
+  button.disabled = true;
+  el("notice").textContent = "";
+  try { await task(); }
+  catch (error) { el("notice").textContent = error.message; }
+  finally { button.disabled = false; }
+}
+el("account").onsubmit = event => {
+  event.preventDefault();
+  const path = event.submitter.value;
+  action(event.submitter, async () => {
+    const person = await api(path, "POST", fields(el("account")));
+    el("account").elements.password.value = "";
+    if (path === "users") {
+      el("notice").textContent = "注册完成，请输入密码登录。";
+      return;
+    }
+    identify(person);
+    await load(1);
+  });
+};
+el("logout").onclick = () => action(el("logout"), async () => {
+  await api("session","DELETE");
+  identify(null);
+  await load(1);
+});
+el("write").onsubmit = event => {
+  event.preventDefault();
+  action(event.submitter, async () => {
+    const post = await api("posts", "POST", fields(el("write")));
+    el("notice").textContent = "已发布 #" + post.id;
+    el("write").reset();
+    el("filters").reset();
+    filters = new URLSearchParams();
+    await load(1);
+  });
+};
+
+// 只用 textContent 放入用户文字。
+function card(post) {
+  const node = document.createElement("article");
+  const title = document.createElement("h2");
+  const body = document.createElement("p");
+  const meta = document.createElement("small");
+  title.textContent = post.title;
+  body.textContent = post.body;
+  meta.textContent = "#" + post.id + " · " + post.board + " · " + post.author;
+  node.append(title, body, meta);
+  if (user && user.name === post.author) {
+    const button = document.createElement("button");
+    button.textContent = "删除";
+    button.onclick = () => action(button, async () => {
+      if (!confirm("删除这条帖子？")) return;
+      await api("posts/" + post.id, "DELETE");
+      await load(page);
+    });
+    node.append(button);
+  }
+  return node;
+}
+
+async function load(target) {
+  const ticket = ++version;
+  const params = new URLSearchParams(filters);
+  params.set("page",target);
+  el("prev").disabled = el("next").disabled = true;
+  el("status").textContent = "查询中…";
+  el("list").replaceChildren();
+  try {
+    const data = await api("posts?" + params);
+    if (ticket !== version) return; // 只显示最后发出的查询
+    const last = Math.max(1, Math.ceil(data.total / data.size));
+    if (target > last) return load(last);
+    page = target;
+    el("list").replaceChildren(...data.items.map(card));
+    el("status").textContent = data.total ? "第 " + page + " / " + last + " 页 · " + data.total + " 条" : "暂无匹配帖子";
+    el("prev").disabled = page === 1;
+    el("next").disabled = page === last;
+  } catch (error) {
+    if (ticket === version) el("status").textContent = error.message;
+  }
+}
+el("filters").onsubmit = event => {
+  event.preventDefault();
+  filters = new URLSearchParams(new FormData(el("filters")));
+  if (!filters.get("board")) filters.delete("board");
+  load(1);
+};
+el("prev").onclick = () => load(page-1);
+el("next").onclick = () => load(page+1);
+api("session").then(identify).catch(err => el("notice").textContent = err.message).finally(()=>load(1));
+</script>
+</html>

@@ -143,3 +143,10 @@ body[data-stage] .prose h2,body[data-stage] .prose h3{color:var(--stage-ink)}
 .code-walkthrough li>code{display:block;overflow-wrap:anywhere;white-space:pre-wrap;font:12px/1.6 Consolas,"Microsoft YaHei",monospace;color:#24483a}
 .code-walkthrough li>p{margin:3px 0 0;font-size:12px;line-height:1.7;color:var(--muted)}
 @media(max-width:650px){.lesson-primer{padding:15px}.lesson-primer ol{grid-template-columns:1fr;gap:5px}.code-walkthrough{margin-inline:7px;padding-inline:7px}.code-sample pre{max-height:24rem}}
+
+[data-stage="S7"]{--stage-ink:#87492b;--stage-soft:#faf0e5}
+#tree-S7 h3{margin:24px 0 10px;font-size:17px;color:#784223}
+#tree-S7 button,.web-quiz button{margin:8px 8px 0 0;white-space:normal}
+.web-quiz p{color:#1b665a}
+.lab [hidden]{display:none!important}
+#preview{width:100%;height:230px;border:1px solid #c4d2cb;background:white;border-radius:8px}

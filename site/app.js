@@ -1,9 +1,11 @@
-const stages={S1:"Python 基础",S2:"工程与科学计算",S3:"机器学习与深度学习",S4:"序列与 Transformer",S5:"大模型基础与实践",S6:"RAG 与 Agent"};
+const stages={S1:"Python 基础",S2:"工程与科学计算",S3:"机器学习与深度学习",S4:"序列与 Transformer",S5:"大模型基础与实践",S6:"RAG 与 Agent",S7:"前后端开发 · 选修"};
 const $=id=>document.getElementById(id);
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const localRoot="D:/学习/个人学习";
-const practiceFolders={S1:"01_Python基础",S2:"02_Python工程与科学计算",S3:"03_PyTorch与深度学习基础",S4:"04_序列与Transformer",S5:"05_大模型基础与实践",S6:"06_RAG与Agent入门"};
-function localPracticePath(l,project=false){const folder=practiceFolders[l.stage];return project?localRoot+"/"+folder+"/03_项目/"+l.stage+"-P01_"+l.project.title+"/动手版/我的项目.py":localRoot+"/"+folder+"/02_练习/"+l.id+"/我的练习.py";}
+const practiceFolders={S1:"01_Python基础",S2:"02_Python工程与科学计算",S3:"03_PyTorch与深度学习基础",S4:"04_序列与Transformer",S5:"05_大模型基础与实践",S6:"06_RAG与Agent入门",S7:"08_前后端开发选修"};
+function localPracticePath(l,project=false){const folder=practiceFolders[l.stage];
+ if(l.stage==="S7")return localRoot+"/"+folder+(project?"/03_项目/知行讨论区":"/02_练习/"+l.id+"/我的练习."+(l.web?"html":"py"));
+ return project?localRoot+"/"+folder+"/03_项目/"+l.stage+"-P01_"+l.project.title+"/动手版/我的项目.py":localRoot+"/"+folder+"/02_练习/"+l.id+"/我的练习.py";}
 function localLessonUrl(l){return "http://127.0.0.1:19867/#"+l.id;}
 function setPracticeTarget(l){const path=localPracticePath(l);$("vscode-path").textContent=path.replaceAll("/", "\\");$("vscode-link").href="vscode://file/"+encodeURI(path);$("local-site-link").href=localLessonUrl(l);}
 let course=[],current,samples=[],busy=false,pythonWorker=null,pythonReady=null,pythonSeq=0,pythonRequest=null,pythonTimer=null,loadTimer=null;
@@ -81,6 +83,7 @@ function flow(labels,caption){
  return '<figure class="figure">'+svg+"</svg><figcaption>"+esc(caption)+"</figcaption></figure>";
 }
 function diagram(l){
+ if(l.flow)return flow(l.flow,l.goal);
  const custom=window.StudyDemos?.render(l);if(custom)return custom;
  if(l.id==="S1-U04")return '<figure class="figure"><div class="slider-row"><label>起点 <input id="slice-start" type="number" min="-5" max="5" value="1"></label><label>终点 <input id="slice-stop" type="number" min="-5" max="6" value="4"></label></div><div id="slice-view"></div><figcaption>改变边界，看 numbers[start:stop] 选中哪些位置；步长固定为 1，终点不包含。</figcaption></figure>';
  if(l.id==="S1-U08")return '<figure class="figure"><svg viewBox="0 0 650 160" role="img" aria-label="赋值与浅拷贝引用关系"><text x="15" y="30">a</text><text x="15" y="75">b = a</text><path d="M85 26L220 50M85 70L220 50" stroke="#567363"/><rect x="220" y="28" width="150" height="48" rx="5" fill="#dcebdc"/><text x="295" y="58" text-anchor="middle">外层列表 A</text><text x="15" y="135">c = a.copy()</text><path d="M130 130h90" stroke="#567363"/><rect x="220" y="106" width="150" height="42" rx="5" fill="#eef2eb"/><text x="295" y="132" text-anchor="middle">外层列表 B</text><path d="M370 50L490 80M370 125L490 80" stroke="#567363"/><rect x="490" y="58" width="150" height="45" rx="5" fill="#e8eee1"/><text x="565" y="86" text-anchor="middle">共享的内层对象</text></svg><figcaption>赋值共享外层；浅拷贝换了外层，却仍可能共享内层。修改哪一层，决定谁会看见变化。</figcaption></figure>';
@@ -222,7 +225,7 @@ function readingBody(lesson){
     study.explanation.map(step=>'<li>'+inline(step)+'</li>').join("")+
     '</ol><button type="button" data-lesson-jump="lab">回到练习区</button></details>'
   : "";
- const frontend=lesson.id==="S6-E02"
+ const frontend=lesson.id==="S7-E08"
   ? '<iframe loading="lazy" title="交互实验：词频请求与响应" src="./count.html" style="width:100%;height:500px;border:0;border-radius:10px"></iframe>'
   : "";
  const visual='<div id="lesson-visual" tabindex="-1">'+explanation+diagram(lesson)+frontend+'</div>';
@@ -233,7 +236,7 @@ function readingBody(lesson){
 }
 function lessonRoadmap(lesson){
  const headings=lessonHeadings(lesson.body).map((title,index)=>({title,id:index+1,nested:isSubtopic(title)}));
- const terms=window.LessonStructure?.[lesson.id]||[];
+ const terms=lesson.terms||window.LessonStructure?.[lesson.id]||[];
  const optional=new Set((window.LessonStudy?.[lesson.id]?.foldSections||[]).map(([title])=>title));
  let route="",subOpen=false,mainOpen=false;
  for(const item of headings){
@@ -252,7 +255,7 @@ function lessonRoadmap(lesson){
   '</section>';
 }
 function lessonPrimer(lesson){
- const terms=window.LessonStructure?.[lesson.id]||[];
+ const terms=lesson.terms||window.LessonStructure?.[lesson.id]||[];
  const chosen=lesson.id==="S1-U04"?["列表 list","元组 tuple","切片","索引"].map(name=>terms.find(item=>item[0]===name)).filter(Boolean):terms.slice(0,3);
  if(!chosen.length)return "";
  return '<section class="lesson-primer" aria-label="本课关键词"><p class="primer-title">读正文前，先认清本课关键词</p><ol>'+chosen.map(([term,definition])=>'<li><strong>'+esc(term)+'</strong><p>'+esc(definition)+'</p></li>').join("")+'</ol><p class="primer-hint">下面会按顺序继续解释，并用短例子带你看这些概念怎样工作。</p></section>';
@@ -285,6 +288,7 @@ function refreshProgressViews(){
  if(!overview)return;
  template.innerHTML=window.LearningMap.render(course,stages,esc,storage.get("last"),progressData);
  overview.replaceWith(template.content.querySelector(".progress-overview"));
+ reading.querySelector(".web-resume")?.replaceWith(template.content.querySelector(".web-resume"));
  const links=reading.querySelectorAll(".tree-lesson");
  const updatedLinks=template.content.querySelectorAll(".tree-lesson");
  links.forEach((link,index)=>link.firstElementChild.replaceWith(updatedLinks[index].firstElementChild));
@@ -405,6 +409,7 @@ function lessonWorkbench(lesson){
   '<button data-lesson-jump="lesson-self-check">自查与记录</button></div></section>';
 }
 function practiceGuide(l){
+ if(l.stage==="S7")return webPractice(l);
  const p=l.practicePlan,j=l.project;if(!p||!j)return "";
  const scripts=(l.practiceFileNames||[]).filter(name=>name.endsWith(".py"));
  const steps=window.LessonStudy?.[l.id]?.practice;
@@ -428,7 +433,7 @@ function practiceGuide(l){
 }
 function showMap(){
  current=null;samples=[];document.body.classList.add("is-map");setLabOpen(false);setCourseOpen(false);
- $("breadcrumb").textContent="学习全景 / 50 必修 · 4 选修";
+ $("breadcrumb").textContent="学习全景 / 50 必修 · "+course.filter(l=>l.id.includes("-E")).length+" 选修";
   $("reading").innerHTML=window.LearningMap.render(course,stages,esc,storage.get("last"),progressData);
  $("open-local-study").disabled=true;$("toggle-lab").hidden=true;nav($("search").value);window.scrollTo(0,0);
 }
@@ -556,6 +561,7 @@ function clearPracticeResult(){
  $("practice-review").hidden=true;
 }
 function labDraftChanged(){
+ if(current?.web){$("preview").hidden=true;$("run-status").textContent="已修改，点击预览更新页面。";return;}
  clearPracticeResult();
  if(!runVisible)return;
  runVisible=false;
@@ -636,6 +642,11 @@ function scrollToLessonTopic(number,behavior="auto"){
  return true;
 }
 function show(id){
+ const redirect={"8":"08","9":"02","10":"03","11":"05","12":"08","13":"08","14":"12"}[id.split("/topic-")[1]];
+ if(id.startsWith("S6-E02/topic-")&&redirect){
+  id="S7-E"+redirect;
+  history.replaceState(history.state,"","#"+id);
+ }
  lessonView++;
  runVisible=false;
  const topic=id.match(/\/topic-(\d+)$/);
@@ -659,17 +670,18 @@ function show(id){
  clearPracticeResult();
  $("lab").querySelectorAll("details[open]").forEach(details=>{details.open=false;});
  $("breadcrumb").textContent=stages[current.stage]+" / "+current.id+" · "+course.length+" 课（含选修）";
-  $("reading").innerHTML='<div class="eyebrow">'+current.id+' / '+stages[current.stage]+'</div><h1>'+esc(current.title)+'</h1><p class="lead">'+esc(current.lead)+'</p>'+lessonRoadmap(current)+'<div id="lesson-notes" class="prose" tabindex="-1">'+lessonPrimer(current)+readingBody(current)+lessonExtras(current)+'</div>'+lessonWorkbench(current)+practiceGuide(current)+'<div id="lesson-self-check" class="check" tabindex="-1"><strong>自查与学习记录</strong><br>'+esc(current.check)+'</div>'+progressPanel(current)+'<details class="sources"><summary>本课来源与使用边界</summary><p>本课为针对你重写的讲义。标准库初始实验已执行核对；框架实践需按正文准备环境，不表示已经验证全部外部模型。</p>'+current.sources.map(s=>'<a href="'+esc(s)+'" target="_blank" rel="noreferrer">'+esc(s)+'</a><br>').join("")+'</details><div class="paging"><button id="previous">← 上一课</button><button id="next">下一课 →</button></div>';
+  $("reading").innerHTML='<div class="eyebrow">'+current.id+' / '+stages[current.stage]+'</div><h1>'+esc(current.title)+'</h1><p class="lead">'+esc(current.lead)+'</p>'+lessonRoadmap(current)+'<div id="lesson-notes" class="prose" tabindex="-1">'+lessonPrimer(current)+readingBody(current)+lessonExtras(current)+'</div>'+lessonWorkbench(current)+practiceGuide(current)+'<div id="lesson-self-check" class="check" tabindex="-1"><strong>自查与学习记录</strong><br>'+esc(current.check)+'</div>'+progressPanel(current)+'<details class="sources"><summary>本课来源与使用边界</summary><p>框架和数据库项目请按本课说明在 VS Code 中运行。</p>'+current.sources.map(s=>'<a href="'+esc(s)+'" target="_blank" rel="noreferrer">'+esc(s)+'</a><br>').join("")+'</details><div class="paging"><button id="previous">← 上一课</button><button id="next">下一课 →</button></div>';
   $("reading").querySelectorAll(".topic-route a").forEach(link=>link.addEventListener("click",event=>{if(event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;event.preventDefault();scrollToLessonTopic(link.hash.split("/topic-")[1], "smooth");}));
  restoreProgressDraft();
  $("code").value=storage.get(current.id)??current.starter;$("stdin").value=storage.get(current.id+":stdin")??current.stdin??"";if($("undo-draft"))$("undo-draft").hidden=!storage.get(current.id+":draft-undo");$("expected").textContent=current.expected;$("task").textContent=current.task;$("hint").textContent=current.hint;$("solution-code").textContent=current.solution;$("solution-code").hidden=true;$("solution").setAttribute("aria-expanded","false");$("output").textContent="先预测，再运行代码。";$("run-status").textContent="代码草稿保存在此浏览器；每次运行使用新的临时目录。";files(current.files||{});
  const elective=current.id.includes("-E");
- const sequence=elective?course:course.filter(l=>!l.id.includes("-E"));
+ const sequence=current.stage==="S7"?course.filter(l=>l.stage==="S7"):elective?course.filter(l=>l.stage!=="S7"):course.filter(l=>!l.id.includes("-E"));
  const i=sequence.indexOf(current),previous=sequence[i-1],next=sequence[i+1];
  $("previous").disabled=!previous;$("next").disabled=!next;$("next").textContent=next?"下一课 →":elective?"已到最后一课":"已到主线末课";
  $("previous").onclick=()=>{if(previous)location.hash=previous.id};$("next").onclick=()=>{if(next)location.hash=next.id};
  
  setPracticeTarget(current);
+ configureWebLab(current);
  $("vscode-status").textContent="路径指向本机已有文件。若浏览器询问，请允许打开 Visual Studio Code。";
  const refs=current.visualRefs||[];
  if(refs.length)$("reading").querySelector(".sources").insertAdjacentHTML("beforebegin",'<details class="sources"><summary>延伸可视化：看另一个具体演示</summary>'+refs.map(r=>'<p><a href="'+esc(r.url)+'" target="_blank" rel="noreferrer">'+esc(r.title)+'</a><br>'+esc(r.reason)+'</p>').join("")+'</details>');
@@ -729,11 +741,12 @@ $("code").onkeydown=e=>{
   editor.setRangeText("    ",editor.selectionStart,editor.selectionEnd,"end");
   $("code").oninput();
  }
- if(e.key==="Escape"&&!document.body.classList.contains("lab-open"))$("stdin").focus();
+ if(e.key==="Escape"&&!document.body.classList.contains("lab-open"))$(current?.web?"run":"stdin").focus();
  if((e.ctrlKey||e.metaKey)&&e.key==="Enter"){e.preventDefault();run()}
 };
 async function run(){
  if(busy||!current)return;
+ if(current.web){previewWeb();return;}
  setRunBusy(true);
  runVisible=true;
  $("run-status").textContent="Python 正在执行…";
@@ -764,7 +777,7 @@ async function run(){
 }
 $("run").onclick=run;$("reset").onclick=()=>{
  replaceLabDraft(current.starter,current.stdin||"");
- $("run-status").textContent="已还原初始实验。";
+ $("run-status").textContent=current.web?"已还原网页示例，点击预览。":"已还原初始实验。";
 };
 if($("undo-draft"))$("undo-draft").onclick=()=>{
  const key=current.id+":draft-undo",saved=storage.get(key);
@@ -786,7 +799,7 @@ $("toggle-lab").onclick=()=>{
  else{setLabOpen(true);$("code").focus();}
 };
 $("close-lab").onclick=closeLab;
-$("open-local-study").onclick=()=>{if(current)window.open(localLessonUrl(current),"_blank","noopener,noreferrer");};
+$("open-local-study").onclick=()=>{if(current?.stage==="S7")openWorkspace(true);else if(current)window.open(localLessonUrl(current),"_blank","noopener,noreferrer");};
 
 $("search").oninput=()=>nav($("search").value);window.onhashchange=()=>show(location.hash.slice(1));
 fetch($("course-data-preload").href,{mode:"cors",credentials:"same-origin"}).then(r=>{if(!r.ok)throw Error();return r.json()}).then(data=>{course=data.lessons;$("runtime").textContent="Python · Pyodide";show(location.hash.slice(1)||"map");if(storage.get("local-progress-enabled")==="1"||progressData.updatedAt)connectProgress()}).catch(()=>{$("reading").innerHTML='<div class="notice"><h1>课程暂时无法读取</h1><p>请确认网页资源加载完成后刷新。浏览器运行 Python 首次需要联网加载 Pyodide。</p></div>';});

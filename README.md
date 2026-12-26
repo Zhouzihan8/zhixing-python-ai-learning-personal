@@ -18,9 +18,13 @@
 
 课程中的 VS Code 与“本机 Python / VS Code”入口按站点所有者的本机目录配置，只适用于作者电脑。其他访问者可以浏览课程、运行浏览器中的小型 Python 演示；不能通过网页访问作者本机文件或本机服务。在线 Python 演示通过 Pyodide CDN 加载运行时，首次运行需要能访问该 CDN；PyTorch、GPU、完整模型推理和 MySQL 服务等练习需在本机环境中完成。
 
-## 前端与 FastAPI 联调（S6-E02 选修）
+## S7 独立选修 · 前后端开发
 
-[从表单开始](https://zhouzihan8.github.io/zhixing-python-ai-learning-personal/#S6-E02/topic-8)。个人站中嵌入的页面在浏览器模拟响应，不连接本机数据库。以下文件是个人站本机实践的配套增量，保留原有两个项目各自的 api.py。
+[从第一课开始](https://zhouzihan8.github.io/zhixing-python-ai-learning-personal/#S7-E01)。原六阶段保留。第 1–6 课用网页做交互，第 7–12 课连接 FastAPI 与 SQLite，第 13 课完成[知行讨论区](docs/forum/README.md)。第 14–17 课按需学习 Vue、工程交付、数据库执行计划和 AI 离线评测。个人学习目录在 08_前后端开发选修，07 仍是原有托管源。
+
+## S7-E08 词频联调与 S7-E12 实验记录迁移
+
+[从表单开始](https://zhouzihan8.github.io/zhixing-python-ai-learning-personal/#S7-E08)。个人站中嵌入的页面在浏览器模拟响应，不连接本机数据库。以下文件是个人站本机实践的配套增量，保留原有两个项目各自的 api.py。
 
 | 项目 | 同目录文件 | 在该目录的 FastAPI 环境运行 |
 | --- | --- | --- |
