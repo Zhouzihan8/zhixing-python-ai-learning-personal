@@ -15,6 +15,7 @@ const progressLabels={learning:"学习中",practice:"需补练",independent:"初
 function inline(t){return esc(t).replace(/\x60([^\x60]+)\x60/g,"<code>$1</code>").replace(/\*\*([^*]+)\*\*/g,"<strong>$1</strong>").replace(/\[([^\]]+)\]\((https?:\/\/[^)]+)\)/g,'<a href="$2" target="_blank" rel="noreferrer">$1</a>');}
 function isSubtopic(title){return /^(?:小例子|小练习|示例\s*\d|衔接到实际代码|在 VS Code|在本机实践|本地实践|运行位置说明|怎样接到后面|本机实践与后续衔接)/.test(title);}
 function markdown(text,idPrefix="md"){
+ let sampleInput;
  let html="",paragraph=[],inCode=false,code=[],lang="",listType="",headingIndex=0,previousParagraph="",currentHeading="",pythonExample=0;
  const flush=()=>{if(paragraph.length){previousParagraph=paragraph.join(" ");html+="<p>"+inline(previousParagraph)+"</p>";paragraph=[]}};
  const close=()=>{if(listType){html+="</"+listType+">";listType=""}};
@@ -31,11 +32,14 @@ function markdown(text,idPrefix="md"){
     const localExample=python&&(/\s+local$/i.test(lang)||/^\s*(?:from|import)\s+(?:torch|transformers|numpy|pandas|matplotlib|fastapi|pydantic)\b/m.test(raw));
     let purpose=(previousParagraph||currentHeading).replace(/\s+/g," ").replace(/\[([^\]]+)\]\([^)]+\)/g,"$1").trim().split(/[。！？]/)[0];
     if(purpose.length>76)purpose=purpose.slice(0,75)+"…";
-    const title=python?"示例 "+(++pythonExample)+(purpose?" · "+purpose:"")
+    const title=lang==="stdin"?"示例输入 · 随下一段代码载入":python?"示例 "+(++pythonExample)+(purpose?" · "+purpose:"")
       :lang==="powershell"?"本机命令 · 在 PowerShell 运行"
       :sql?"SQL 示例 · "+(purpose||"在数据库客户端运行"):"代码片段";
     const runtime=localExample?" · 按正文在本机环境运行":python?" · 网页练习区":"";
-    const runButton=python&&!localExample?'<button data-sample="'+(samples.push(raw)-1)+'">在练习区修改并运行 ↗</button>':"";
+    if(lang==="stdin")sampleInput=raw;
+    const inputAttr=sampleInput===undefined?"":' data-stdin="'+esc(sampleInput)+'"';
+    const runButton=python&&!localExample?'<button data-sample="'+(samples.push(raw)-1)+'"'+inputAttr+'>'+(inputAttr?"载入代码和示例输入":"在练习区修改并运行 ↗")+'</button>':"";
+    if(python)sampleInput=undefined;
     let walkthrough="";
     if((python||sql)&&window.CodeNotes){
      const defined=new Set([...raw.matchAll(/^\s*def\s+([A-Za-z_]\w*)\s*\(/gm)].map(m=>m[1]));
@@ -705,7 +709,7 @@ $("reading").onclick=e=>{let tracked=e.target.closest("[data-progress-action]");
   }
   return;
  }
- let open=e.target.closest("[data-open]");if(open){openWorkspace(open.dataset.open==="project");return;}let b=e.target.closest("[data-sample]");if(b){replaceLabDraft(samples[+b.dataset.sample]);$("run-status").textContent="已载入讲义片段。需要前文变量的例子请补齐上下文；PyTorch 等本机依赖请在本机学习站或 VS Code 中继续。";if(matchMedia("(max-width: 1180px)").matches)setLabOpen(true);$("code").focus();}};
+ let open=e.target.closest("[data-open]");if(open){openWorkspace(open.dataset.open==="project");return;}let b=e.target.closest("[data-sample]");if(b){replaceLabDraft(samples[+b.dataset.sample],b.dataset.stdin);$("run-status").textContent=b.hasAttribute("data-stdin")?"已载入代码和示例输入。撤销可恢复原草稿和输入。":"已载入讲义片段。点击「运行 Python」查看结果。";if(matchMedia("(max-width: 1180px)").matches)setLabOpen(true);$("code").focus();}};
 $("code").oninput=()=>{
  labDraftChanged();
  if(current)storage.set(current.id,$("code").value);
