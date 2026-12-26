@@ -10,6 +10,16 @@ function webTree(course,link){
   '<button data-project-stage="S7">在 VS Code 打开知行讨论区</button></section>';
 }
 
+function webMilestone(l){
+ const n=Number(l.id.slice(-2)),root=localPracticePath(l,true),step=l.build;
+ const link=(folder,title)=>'<a href="vscode://file/'+encodeURI(root+"/"+folder)+'">'+title+'</a>';
+ return '<section class="build-step"><h2>'+(n<=13?'知行讨论区 · 第 '+n+' / 13 步':'选修深化')+'</h2>'+
+  '<p>'+esc(step.task)+'</p><p><strong>完成标志</strong>　'+esc(step.success)+'</p>'+
+  (n<=13?'<p>'+link("从零版","在 VS Code 继续写从零版")+' · 每课接着上次的文件写，网页实验单独保存。</p>':'')+
+  '<details><summary>卡住时再看'+(n<=13?' · 本课对照':'')+'</summary><p>'+esc(step.tip)+'</p>'+
+  (n<=13?link("分课对照/"+l.id.slice(3),"打开第 "+n+" 课完成示例")+'，只比较有疑问的部分，保留自己的文件。':'')+'</details></section>';
+}
+
 function webPractice(l){
  const [prompt,a,b,answer,reason]=l.quiz;
  const folder=localPracticePath(l).split("/").slice(0,-1).join("/");

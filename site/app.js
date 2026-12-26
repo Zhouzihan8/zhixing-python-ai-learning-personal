@@ -250,6 +250,7 @@ function lessonRoadmap(lesson){
  return '<section class="lesson-roadmap" aria-label="本课学习导航">'+
   '<div class="roadmap-outcome"><span class="roadmap-label">学完后，你应该能</span><p>'+esc(lesson.goal)+'</p></div>'+
   '<p class="roadmap-prior"><strong>开始前会用到：</strong>'+esc(lesson.prior)+'</p>'+
+  (lesson.build?webMilestone(lesson):"")+
   '<div class="roadmap-sequence"><h2>这节课按什么顺序学</h2><ol class="topic-route">'+route+'</ol></div>'+
   (terms.length?'<details class="lesson-glossary"><summary>有词不认识？展开看白话解释</summary><dl>'+terms.map(([term,definition])=>'<dt>'+esc(term)+'</dt><dd>'+esc(definition)+'</dd>').join("")+'</dl></details>':"")+
   '</section>';

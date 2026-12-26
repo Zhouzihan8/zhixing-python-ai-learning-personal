@@ -150,3 +150,8 @@ body[data-stage] .prose h2,body[data-stage] .prose h3{color:var(--stage-ink)}
 .web-quiz p{color:#1b665a}
 .lab [hidden]{display:none!important}
 #preview{width:100%;height:230px;border:1px solid #c4d2cb;background:white;border-radius:8px}
+
+.build-step{margin:1.3em 0;padding:.25em 0 .25em 1em;border-left:3px solid currentColor;overflow-wrap:anywhere}
+.build-step h2{font-size:1.1em;margin:0}
+.build-step p{margin:.45em 0;line-height:1.8}
+.build-step summary{cursor:pointer;text-decoration:underline;text-underline-offset:.2em}
