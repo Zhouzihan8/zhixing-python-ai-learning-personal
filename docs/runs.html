@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>实验记录 · 本机联调</title>
+<style>
+*{box-sizing:border-box}
+body{max-width:860px;margin:4vh auto;padding:0 20px;color:#173e36;background:#f9faf6;font:16px/1.65 system-ui,sans-serif}
+h1{font-size:30px}h2{font-size:19px;margin-top:28px}
+form,nav,li{display:flex;flex-wrap:wrap;align-items:end;gap:12px}
+label{display:grid;gap:4px;min-width:0}
+label:first-child{flex:1 1 220px}
+input,select,button{font:inherit;max-width:100%;min-width:0;padding:7px 12px;border-radius:6px;border:1px solid #b1c3bc;background:white;color:inherit}
+button{background:#175d50;color:white;cursor:pointer}
+button:disabled{opacity:.45;cursor:default}
+ul{padding:0}
+li{justify-content:space-between;padding:12px 0;border-bottom:1px solid #cddad2;overflow-wrap:anywhere}
+output{display:block;margin:12px 0;color:#784523;overflow-wrap:anywhere}
+</style>
+<h1>实验记录</h1>
+<h2>新增实验</h2>
+<form id="create">
+<label>实验标题<input name="title" required maxlength="100" pattern=".*\S.*" placeholder="例如 分类基线"></label>
+<label>阶段<select name="stage"><option>S3</option><option>S5</option><option>S6</option></select></label>
+<label>分数（0 到 1）<input name="score" type="number" min="0" max="1" step="any" required></label>
+<button>保存</button>
+</form>
+<output id="notice"></output>
+<h2>查询实验</h2>
+<form id="filters">
+<label>标题关键词<input name="q" maxlength="100"></label>
+<label>阶段<select name="stage"><option value="">全部</option><option>S3</option><option>S5</option><option>S6</option></select></label>
+<label>排序<select name="sort"><option value="newest">最新</option><option value="score">分数从高到低</option></select></label>
+<button>查询</button>
+</form>
+<output id="status"></output>
+<ul id="rows"></ul>
+<nav><button id="prev">上一页</button><button id="next">下一页</button></nav>
+<script>
+const get = id => document.getElementById(id);
+let page = 1;
+let query = new URLSearchParams();
+let lastRequest = 0;
+async function list(target) {
+  const request = ++lastRequest;
+  const params = new URLSearchParams(query);
+  params.set("page", target);
+  params.set("size", 2); // 为便于观察，第三条记录就要翻页
+  get("prev").disabled = get("next").disabled = true;
+  get("status").textContent = "正在查询…";
+  get("rows").replaceChildren();
+  try {
+    const res = await fetch("/runs?" + params);
+    if (!res.ok) throw new Error("查询失败 " + res.status);
+    const data = await res.json();
+    if (request !== lastRequest) return; // 较早的结果不能覆盖最新查询
+    page = data.page;
+    for (const item of data.items) {
+      const row = document.createElement("li");
+      const score = document.createElement("strong");
+      score.textContent = item.score;
+      row.textContent = "#" + item.id + " · " + item.stage + "　" + item.title;
+      row.append(score);
+      get("rows").append(row);
+    }
+    get("status").textContent = data.total ? "第 " + page + " 页，共 " + data.total + " 条" : "没有匹配记录";
+    get("prev").disabled = page <= 1;
+    get("next").disabled = page * data.size >= data.total;
+  } catch (error) {
+    if (request === lastRequest) get("status").textContent = error.message;
+  }
+}
+get("filters").onsubmit = event => {
+  event.preventDefault();
+  query = new URLSearchParams(new FormData(event.currentTarget));
+  if (!query.get("stage")) query.delete("stage"); // 不筛选时省略字段
+  list(1);
+};
+get("prev").onclick = () => list(page - 1);
+get("next").onclick = () => list(page + 1);
+get("create").onsubmit = async event => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const data = Object.fromEntries(new FormData(form));
+  data.score = Number(data.score); // 表单读到的默认是文字
+  const button = form.querySelector("button");
+  button.disabled = true;
+  get("notice").textContent = "保存中…";
+  try {
+    const res = await fetch("/runs", {
+      method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(data)
+    });
+    if (!res.ok) throw new Error("保存失败 " + res.status);
+    const saved = await res.json();
+    get("notice").textContent = "已保存 #" + saved.id + "，列表已切回全部记录。";
+    get("filters").reset();
+    query = new URLSearchParams();
+    await list(1);
+  } catch (error) {
+    get("notice").textContent = error.message;
+  } finally {
+    button.disabled = false;
+  }
+};
+list(1);
+</script>
+</html>

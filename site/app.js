@@ -34,6 +34,8 @@ function markdown(text,idPrefix="md"){
     if(purpose.length>76)purpose=purpose.slice(0,75)+"…";
     const title=lang==="stdin"?"示例输入 · 随下一段代码载入":python?"示例 "+(++pythonExample)+(purpose?" · "+purpose:"")
       :lang==="powershell"?"本机命令 · 在 PowerShell 运行"
+      :lang==="html"?"网页片段 · 在 HTML 文件中使用"
+      :lang==="javascript"?"JavaScript · 在网页的 script 标签内使用"
       :sql?"SQL 示例 · "+(purpose||"在数据库客户端运行"):"代码片段";
     const runtime=localExample?" · 按正文在本机环境运行":python?" · 网页练习区":"";
     if(lang==="stdin")sampleInput=raw;
@@ -220,7 +222,10 @@ function readingBody(lesson){
     study.explanation.map(step=>'<li>'+inline(step)+'</li>').join("")+
     '</ol><button type="button" data-lesson-jump="lab">回到练习区</button></details>'
   : "";
- const visual='<div id="lesson-visual" tabindex="-1">'+explanation+diagram(lesson)+'</div>';
+ const frontend=lesson.id==="S6-E02"
+  ? '<iframe loading="lazy" title="交互实验：词频请求与响应" src="./count.html" style="width:100%;height:500px;border:0;border-radius:10px"></iframe>'
+  : "";
+ const visual='<div id="lesson-visual" tabindex="-1">'+explanation+diagram(lesson)+frontend+'</div>';
  const content=html.slice(0,next)+visual+html.slice(next);
  const review=practiceChecks[lesson.id]?.reviewHeading;
  const reviewAnchor=topicHeading(content,headings.indexOf(review)+1);
@@ -412,11 +417,14 @@ function practiceGuide(l){
   "S6-E02":["S6","实验记录服务","打开实验记录服务"],
   "S6-E03":["S6","实验记录服务","打开实验记录服务"]
  }[l.id];
+ const frontendLinks=l.id==="S6-E02"
+  ? '<p>前后端联调 · '+["count.html","frontend_ui.py","api.py"].map(name=>'<a href="vscode://file/'+encodeURI(localPracticePath(l).replace("我的练习.py",name))+'">'+name+'</a>').join(" · ")+'</p>'
+  : "";
  const repoPractice=optionalProject
   ? '<p><a href="vscode://file/'+encodeURI(localRoot+"/"+practiceFolders[optionalProject[0]]+
     "/03_项目/"+optionalProject[1])+'">'+optionalProject[2]+'</a></p>'
   : "";
- return '<section id="lesson-practice" class="practice-guide" tabindex="-1"><h2>在 VS Code 完成这一步</h2><p>先理解讲义和示例，再按需打开本机实践文件。下方入口按站点所有者电脑的目录配置。</p>'+task+'<p><strong>文件怎么用：</strong>在本机目录先读“开始实践.md”，继续编辑已有的“我的练习.py”。需要从头重做时，把“起始示例.py”另存为一个新文件。'+(scripts.length?'本课另有 '+scripts.map(n=>'<code>'+esc(n)+'</code>').join('、')+'，按目录中的 README 准备环境，再复制一份改写。':'')+'</p><button data-open="lesson">在 VS Code 打开本课实践</button><p><strong>后面接着用：</strong>'+esc(p.transfer)+'</p><details><summary>阶段项目：'+esc(j.title)+' · '+esc(j.after)+' 后整合</summary><p>'+esc(j.carry)+'</p><p>阶段项目文件已在本机，直接打开动手版即可。</p><button data-open="project">在 VS Code 打开阶段项目</button></details>'+repoPractice+'</section>';
+ return '<section id="lesson-practice" class="practice-guide" tabindex="-1"><h2>在 VS Code 完成这一步</h2><p>先理解讲义和示例，再按需打开本机实践文件。下方入口按站点所有者电脑的目录配置。</p>'+task+'<p><strong>文件怎么用：</strong>在本机目录先读“开始实践.md”，继续编辑已有的“我的练习.py”。需要从头重做时，把“起始示例.py”另存为一个新文件。'+(scripts.length?'本课另有 '+scripts.map(n=>'<code>'+esc(n)+'</code>').join('、')+'，按目录中的 README 准备环境，再复制一份改写。':'')+'</p><button data-open="lesson">在 VS Code 打开本课实践</button><p><strong>后面接着用：</strong>'+esc(p.transfer)+'</p><details><summary>阶段项目：'+esc(j.title)+' · '+esc(j.after)+' 后整合</summary><p>'+esc(j.carry)+'</p><p>阶段项目文件已在本机，直接打开动手版即可。</p><button data-open="project">在 VS Code 打开阶段项目</button></details>'+frontendLinks+repoPractice+'</section>';
 }
 function showMap(){
  current=null;samples=[];document.body.classList.add("is-map");setLabOpen(false);setCourseOpen(false);

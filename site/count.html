@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="zh-CN" data-mode="demo">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>词频统计 · 从表单到 Python</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;padding:18px;background:#f2f6f2;color:#203831;font:16px/1.65 system-ui,sans-serif}
+main{max-width:680px;margin:auto}
+header,.row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px}
+h1{font-size:21px;margin:0}
+small{color:#276158}
+form{margin:14px 0}
+input[type=text],button{padding:9px 12px;font:inherit;border-radius:6px;border:1px solid #90aaa1}
+input[type=text]{display:block;width:100%;margin:4px 0 10px;min-width:0}
+button{background:#176455;color:white;cursor:pointer}
+button:disabled{opacity:.6}
+section{border-top:1px solid #bdcec5;padding:9px 0}
+code,output{display:block;overflow-wrap:anywhere;white-space:pre-wrap}
+code{font:15px/1.55 Consolas,monospace;color:#365a56}
+output{font-weight:650;color:#155547}
+</style>
+<main>
+<header><h1>词频统计</h1><small id="mode">浏览器模拟 · 不发送请求</small></header>
+<form id="counter">
+  <label for="words">输入英文词语，用空格分隔</label>
+  <input type="text" id="words" value="Python AI Python" maxlength="160">
+  <div class="row">
+    <label><input type="checkbox" id="wrong"> 故意把 text 写成 message</label>
+    <button type="submit">统计词频</button>
+  </div>
+</form>
+<section>① 发送给 POST /count<code id="request">点击统计，观察实际字段名。</code></section>
+<section>② 收到的状态与数据<code id="response">等待提交</code></section>
+<section>③ 用户看到的结果<output id="result" aria-live="polite">先猜猜 Python 会出现几次。</output></section>
+</main>
+<script>
+const form = document.querySelector("#counter");
+const words = document.querySelector("#words");
+const result = document.querySelector("#result");
+const response = document.querySelector("#response");
+const submit = form.querySelector("button");
+const live = document.documentElement.dataset.mode === "live";
+if (live) document.querySelector("#mode").textContent = "本机 FastAPI · 真实请求";
+
+// 线上讲义只模拟本课的两种输入和词频统计。真实模式由 Python 处理。
+function simulate(payload) {
+  if (!payload.text) return Response.json({detail:"缺少 text 字段（模拟）"}, {status:422});
+  const counts = Object.create(null);
+  for (const word of payload.text.toLowerCase().split(/\s+/)) {
+    counts[word] = (counts[word] || 0) + 1;
+  }
+  return Response.json({counts});
+}
+
+form.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const text = words.value.trim();
+  const payload = document.querySelector("#wrong").checked ? {message:text} : {text};
+  const request = document.querySelector("#request");
+  if (!text) {
+    request.textContent = "未发送";
+    response.textContent = "没有请求，因此没有状态码";
+    result.textContent = "请先输入至少一个词。";
+    return;
+  }
+  const body = JSON.stringify(payload);
+  request.textContent = body;
+  submit.disabled = true;
+  response.textContent = "等待响应…";
+  result.textContent = "正在统计…";
+  try {
+    const res = live ? await fetch("/count", {
+      method:"POST", headers:{"Content-Type":"application/json"}, body
+    }) : simulate(payload);
+    const data = await res.json();
+    response.textContent = res.status + "  " + JSON.stringify(data);
+    if (!res.ok) {
+      result.textContent = res.status === 422 ? "检查字段名和内容，接口要求 text。" : "请求失败，请核对状态码。";
+      return;
+    }
+    result.textContent = Object.entries(data.counts)
+      .map(([word, count]) => word + " × " + count).join("　");
+  } catch (error) {
+    response.textContent = String(error);
+    result.textContent = "检查服务是否启动，以及响应是否为约定的 JSON。";
+  } finally {
+    submit.disabled = false;
+  }
+});
+</script>
+</html>

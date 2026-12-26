@@ -18,6 +18,17 @@
 
 课程中的 VS Code 与“本机 Python / VS Code”入口按站点所有者的本机目录配置，只适用于作者电脑。其他访问者可以浏览课程、运行浏览器中的小型 Python 演示；不能通过网页访问作者本机文件或本机服务。在线 Python 演示通过 Pyodide CDN 加载运行时，首次运行需要能访问该 CDN；PyTorch、GPU、完整模型推理和 MySQL 服务等练习需在本机环境中完成。
 
+## 前端与 FastAPI 联调（S6-E02 选修）
+
+[从表单开始](https://zhouzihan8.github.io/zhixing-python-ai-learning-personal/#S6-E02/topic-8)。个人站中嵌入的页面在浏览器模拟响应，不连接本机数据库。以下文件是个人站本机实践的配套增量，保留原有两个项目各自的 api.py。
+
+| 项目 | 同目录文件 | 在该目录的 FastAPI 环境运行 |
+| --- | --- | --- |
+| S6-E02 词频统计 | [count.html](site/count.html)、[frontend_ui.py](docs/frontend_ui.py) | `python -m uvicorn frontend_ui:app --host 127.0.0.1 --port 8001` |
+| 实验记录服务 | [runs.html](docs/runs.html)、[runs_ui.py](docs/runs_ui.py) | 按项目 requirements.txt 安装依赖，再运行 `python -m uvicorn runs_ui:app --host 127.0.0.1 --port 8002` |
+
+打开对应端口的根路径。两个项目的 api.py 提供不同接口，请分别保留。实验记录服务会实际写入配置的数据库，练习用样例数据。原有按课学习记录仍归 S6-E02。
+
 ## 发布与更新
 
 GitHub Pages 通过 `.github/workflows/pages.yml` 发布本仓库 `main` 分支的 `site/`。维护时先执行 `git pull --ff-only origin main`，在最新版本上编辑，提交并推送后检查 Pages 发布结果。D 盘对应的 Git 副本也用快进方式更新。旧托管目录中的 `dist/` 是历史产物，不能作为覆盖仓库 `site/` 的来源。实践脚本原稿保存在 `docs/practice-files.json`。
