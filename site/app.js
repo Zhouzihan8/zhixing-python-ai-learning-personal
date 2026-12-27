@@ -77,10 +77,7 @@ function lessonHeadings(text){
  return headings;
 }
 function flow(labels,caption){
- const bw=(650-12*(labels.length-1))/labels.length;
- let svg='<svg viewBox="0 0 650 100" role="img" aria-label="'+esc(caption)+'"><defs><marker id="arrow" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0 0 L6 3 L0 6" fill="#698174"/></marker></defs>';
- labels.forEach((label,i)=>{let x=i*(bw+12);svg+='<rect x="'+(x+1)+'" y="20" width="'+(bw-2)+'" height="56" rx="5" fill="'+(i===labels.length-1?"#dcebdc":"#eef2eb")+'" stroke="#d3dfd1"/><text x="'+(x+bw/2)+'" y="53" text-anchor="middle" font-size="13" fill="#294e3b">'+esc(label)+'</text>';if(i<labels.length-1)svg+='<path d="M'+(x+bw)+' 48h10" stroke="#698174" marker-end="url(#arrow)"/>';});
- return '<figure class="figure">'+svg+"</svg><figcaption>"+esc(caption)+"</figcaption></figure>";
+ return '<figure class="figure lesson-flow"><ol>'+labels.map(label=>'<li>'+esc(label)+'</li>').join("")+'</ol><figcaption>'+esc(caption)+'</figcaption></figure>';
 }
 function diagram(l){
  if(l.flow)return flow(l.flow,l.goal);
@@ -217,7 +214,7 @@ function readingBody(lesson){
   html=html.slice(0,target.index)+'<details id="lesson-topic-'+titleIndex+'" class="lesson-walkthrough"><summary>'+esc(label)+
    "</summary>"+html.slice(sectionStart,end)+"</details>"+html.slice(end);
  }
- const heading=study?.after||lesson.visualAfter||demoHeadings[lesson.id];
+ const heading=lesson.visualAfter||study?.after||demoHeadings[lesson.id];
  const anchor=topicHeading(html,headings.indexOf(heading)+1);
  const next=anchor?endOfTopic(html,anchor):html.length;
  const explanation=study?.explanation
@@ -603,7 +600,7 @@ $("task").insertAdjacentHTML("afterend",
 $("check-practice").onclick=checkPractice;
 $("practice-review").onclick=()=>{
  const spec=practiceChecks[current?.id],study=window.LessonStudy?.[current?.id];
- const lessonHeading=study?.after||current?.visualAfter||demoHeadings[current?.id];
+ const lessonHeading=current?.visualAfter||study?.after||demoHeadings[current?.id];
  const walkthrough=spec?.review==="lesson-visual"||spec?.reviewHeading===lessonHeading
   ? $("lesson-walkthrough"):null;
  if(walkthrough)walkthrough.open=true;

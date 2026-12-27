@@ -26,7 +26,9 @@ window.StudyDemos = (() => {
   if(l.id==="S3-M04")return wrap("改变阈值，比较漏报与误报",'<label>判为正类的阈值 <input id="metric-threshold" type="range" min="0" max="1" step=".05" value=".5"></label>',"固定预测概率 [0.9,0.7,0.6,0.4,0.3,0.1]，真实标签 [1,0,1,1,0,0]；概率 ≥ 阈值时预测为正。这里不重新训练模型，变化只来自决策阈值。");
 
   if(l.id==="S1-U05")return wrap("一轮一轮看字典累加",'<button id="word-step">处理下一个词</button> <button id="word-reset">重新开始</button>',"固定文本 Python AI Python：每处理一项，观察旧次数如何变成新次数。图解与本课 Python 使用相同计数逻辑。");
-  if(["S2-U04","S2-U05"].includes(l.id))return wrap("广播不是把维度随意凑在一起",'<label>B 的形状 <select id="broadcast-shape"><option value="1,3">[1, 3]</option><option value="2,1">[2, 1]</option><option value="2,2">[2, 2]（不兼容）</option></select></label>',"A 固定为 [[1,2,3],[4,5,6]]，形状 [2,3]；从尾部对齐，维度必须相等或其中一个为 1。这里显示逐元素相加，不是矩阵乘法。");
+  if(l.id==="S2-U04")return wrap("一列数据，两个形状",'<label>选择第二列 <select id="column-kind"><option value="index">a[:, 1]</option><option value="range">a[:, 1:2]</option></select></label> <label><input type="checkbox" id="column-copy"> 取出后先 copy()</label> <label><input type="checkbox" id="column-change"> 把取出的第一个分数改为 99</label>',"每次从同一份原始成绩重新模拟。只改变索引方式，观察列轴；只改变是否复制，观察原表。");
+  if(l.id==="S3-U07")return wrap("验证损失最低的是哪一轮？",'<label>已训练轮数 <input id="epoch-count" type="range" min="1" max="4" value="3"></label>',"和练习中的第二组数据一致。选择验证损失最小的轮次，不能只看最后一个点。");
+  if(l.id==="S2-U05")return wrap("广播不是把维度随意凑在一起",'<label>B 的形状 <select id="broadcast-shape"><option value="1,3">[1, 3]</option><option value="2,1">[2, 1]</option><option value="2,2">[2, 2]（不兼容）</option></select></label>',"A 固定为 [[1,2,3],[4,5,6]]，形状 [2,3]；从尾部对齐，维度必须相等或其中一个为 1。这里显示逐元素相加，不是矩阵乘法。");
   if(["S3-U03","S3-U04"].includes(l.id))return wrap("看一次参数更新怎样改变损失",'<label>w <input id="gradient-w" type="range" min="-1" max="4" step="any" value=".5"></label> <button id="gradient-step">做一步梯度下降</button>',"单样本 x=2，目标 y=4，预测 ŷ=w×x，损失 L=(ŷ−y)²，学习率 0.1。先算梯度，再更新参数；这不是完整网络训练。");
   if(["S4-U03","S4-U06"].includes(l.id))return wrap("从分数、掩码到加权结果",'<label>查询位置 <select id="query-position"><option value="0">位置 0</option><option value="1" selected>位置 1</option><option value="2">位置 2</option></select></label> <label><input id="causal-enabled" type="checkbox" checked>因果掩码</label> <label><input id="change-last-value" type="checkbox">改位置 2 的 V 为 [8,1]</label>',"单头示例：Q=K=[[1,0],[0,1],[1,1]]，V=[[1,0],[0,2],[2,1]]。分数除以 √2，再屏蔽未来位置、softmax，最后按权重加权 V；省略学习投影和多头拼接。");
   if(l.id==="S5-U03")return wrap("温度改变概率分布",'<label>温度 <input id="temperature" type="range" min=".2" max="2" step=".1" value="1"></label>',"教学 logits=[3,2,1]，按 softmax(logits/T) 计算三个候选的概率。它只说明采样分布，不执行真实语言模型，也不承诺输出质量随温度单调变化。");
@@ -39,6 +41,31 @@ window.StudyDemos = (() => {
  }
  function wire(){
   const out=el("demo-result");if(!out)return;
+  if(el("column-kind")){
+   const update=()=>{
+    const nested=el("column-kind").value==="range", copy=el("column-copy").checked;
+    const score=el("column-change").checked?99:90;
+    const column=[score,85,88],rows=[[80,copy?90:score],[70,85],[95,88]];
+    out.innerHTML='<div class="array-demo"><table><caption>原数组 a</caption><thead><tr><th>列 0</th><th>列 1</th></tr></thead><tbody>'+
+      rows.map(([a,b])=>'<tr><td>'+a+'</td><td>'+b+'</td></tr>').join("")+'</tbody></table><div>取出后 · shape = '+(nested?'(3, 1)':'(3,)')+
+      '<br><code>'+JSON.stringify(nested?column.map(n=>[n]):column)+'</code><p>'+(copy?'已复制，改动不会写回。':'共享数据，改动会写回。')+'</p></div></div>';
+   };
+   for(const id of ["column-kind","column-copy","column-change"])el(id).onchange=update;
+   update();
+  }
+  if(el("epoch-count")){
+   const update=()=>{
+    const n=Number(el("epoch-count").value),train=[.9,.6,.4,.2],valid=[1,.7,.5,.8];
+    const best=valid.indexOf(Math.min(...valid.slice(0,n)))+1;
+    const line=(arr,color,dash)=>'<polyline fill="none" stroke="'+color+'" stroke-width="2" stroke-dasharray="'+dash+'" points="'+arr.slice(0,n).map((v,i)=>(34+i*80)+','+(145-120*v)).join(' ')+'"/>'+
+      arr.slice(0,n).map((v,i)=>'<circle cx="'+(34+i*80)+'" cy="'+(145-120*v)+'" r="4" fill="'+color+'"/>').join('');
+    out.innerHTML='<svg class="loss-plot" viewBox="0 0 310 172" role="img" aria-label="训练与验证损失随轮次变化"><path d="M24 16V145H294 M24 25H294 M24 85H294" stroke="#ccd6d1" fill="none"/>'+
+      '<g font-size="11" fill="currentColor"><text x="7" y="29">1</text><text x="2" y="89">0.5</text><text x="7" y="148">0</text>'+
+      [1,2,3,4].map(i=>'<text x="'+(30+(i-1)*80)+'" y="163">'+i+'</text>').join("")+'</g>'+line(train,'#186a58','none')+line(valid,'#a24a15','5 3')+'</svg>'+
+      '<p>第 '+n+' 轮 · 实线训练 '+train[n-1]+'，虚线验证 '+valid[n-1]+'。截至此时应保存第 '+best+' 轮。</p>';
+   };
+   el("epoch-count").oninput=update;update();
+  }
   if(el("generator-next")){
    const words=["AI","Python","RAG"];
    let position=0;

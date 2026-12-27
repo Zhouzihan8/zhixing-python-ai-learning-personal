@@ -161,3 +161,19 @@ body[data-stage] .prose h2,body[data-stage] .prose h3{color:var(--stage-ink)}
 .check details{border-left:3px solid var(--stage-ink,var(--accent));background:var(--stage-soft);padding:2px 16px}
 .check details p{padding-bottom:10px}
 @media(max-width:650px){.lesson-roadmap{padding:12px 14px}.topic-route a{font-size:15px}.check{font-size:15px}}
+
+.lesson-flow ol{display:flex;gap:22px;list-style:none;padding:0;margin:0;align-items:stretch}
+.lesson-flow ol li{position:relative;display:grid;place-items:center;text-align:center;flex:1;min-width:0;margin:0;padding:10px 5px;background:var(--stage-soft);border-radius:6px;font-size:14px;line-height:1.55;overflow-wrap:anywhere}
+.lesson-flow ol li:last-child{font-weight:700;color:var(--stage-ink)}
+.lesson-flow li+li::before{content:"→";position:absolute;left:-22px;width:22px;text-align:center;color:var(--muted)}
+.array-demo{display:flex;align-items:center;flex-wrap:wrap;gap:16px}
+.array-demo table{border-collapse:collapse;text-align:center}
+.array-demo :is(th,td){padding:4px 12px;border:1px solid var(--line)}
+.array-demo tr>:last-child{background:var(--stage-soft);font-weight:700}
+.figure svg.loss-plot{min-width:0;max-width:450px;margin:auto}
+.figure:has(.loss-plot) figcaption::after{content:none}
+@media(max-width:650px){
+ .lesson-flow ol{flex-direction:column;gap:20px}
+ .lesson-flow li+li::before{content:"↓";left:calc(50% - 11px);top:-20px;line-height:20px}
+ .lesson-flow ol li{padding:6px 8px}
+}
