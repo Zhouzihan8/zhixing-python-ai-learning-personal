@@ -33,7 +33,7 @@ function markdown(text,idPrefix="md"){
     const sql=lang.toLowerCase()==="sql";
     const localExample=python&&(/\s+local$/i.test(lang)||/^\s*(?:from|import)\s+(?:torch|transformers|numpy|pandas|matplotlib|fastapi|pydantic)\b/m.test(raw));
     let purpose=(previousParagraph||currentHeading).replace(/\s+/g," ").replace(/\[([^\]]+)\]\([^)]+\)/g,"$1").trim().split(/[。！？]/)[0];
-    if(purpose.length>76)purpose=purpose.slice(0,75)+"…";
+    if(purpose.length>48||purpose.includes("**"))purpose=currentHeading;
     const title=lang==="stdin"?"示例输入 · 随下一段代码载入":python?"示例 "+(++pythonExample)+(purpose?" · "+purpose:"")
       :lang==="powershell"?"本机命令 · 在 PowerShell 运行"
       :lang==="html"?"网页片段 · 在 HTML 文件中使用"
@@ -63,7 +63,7 @@ function markdown(text,idPrefix="md"){
   const heading=line.match(/^(#{2,4})\s+(.*)$/);
   if(heading){flush();close();currentHeading=heading[2];previousParagraph="";const nested=heading[1].length===4||isSubtopic(heading[2]),tag=nested?"h3":"h2",id=idPrefix==="lesson-topic"&&heading[1].length===3?' id="lesson-topic-'+(++headingIndex)+'"':"",numbered=/^\d+[.)]\s/.test(heading[2])?' data-numbered="true"':"";html+="<"+tag+id+numbered+">"+inline(heading[2])+"</"+tag+">";continue;}
   const ordered=line.match(/^\s*\d+[.)]\s+(.*)$/),unordered=line.match(/^\s*[-*]\s+(.*)$/);
-  if(ordered||unordered){flush();const nextType=ordered?"ol":"ul";if(listType!==nextType){close();html+="<"+nextType+">";listType=nextType}html+="<li>"+inline((ordered||unordered)[1])+"</li>";continue;}
+  if(ordered||unordered){flush();const nextType=ordered?"ol":"ul";if(listType!==nextType){close();html+="<"+nextType+(ordered?' start="'+parseInt(line,10)+'"':"")+">";listType=nextType}html+="<li>"+inline((ordered||unordered)[1])+"</li>";continue;}
   if(!line.trim()){flush();close();continue;}close();paragraph.push(line);
  }
  flush();close();if(inCode)html+='<pre>'+esc(code.join("\n"))+'</pre>';return html;
@@ -251,15 +251,9 @@ function lessonRoadmap(lesson){
   '<div class="roadmap-outcome"><span class="roadmap-label">学完后，你应该能</span><p>'+esc(lesson.goal)+'</p></div>'+
   '<p class="roadmap-prior"><strong>开始前会用到：</strong>'+esc(lesson.prior)+'</p>'+
   (lesson.build?webMilestone(lesson):"")+
-  '<div class="roadmap-sequence"><h2>这节课按什么顺序学</h2><ol class="topic-route">'+route+'</ol></div>'+
-  (terms.length?'<details class="lesson-glossary"><summary>有词不认识？展开看白话解释</summary><dl>'+terms.map(([term,definition])=>'<dt>'+esc(term)+'</dt><dd>'+esc(definition)+'</dd>').join("")+'</dl></details>':"")+
+  '<details class="roadmap-sequence"><summary>本课目录 · '+headings.length+' 节</summary><ol class="topic-route">'+route+'</ol></details>'+
+  (terms.length?'<details class="lesson-glossary"><summary>关键词释义 · '+terms.length+' 个</summary><dl>'+terms.map(([term,definition])=>'<dt>'+esc(term)+'</dt><dd>'+esc(definition)+'</dd>').join("")+'</dl></details>':"")+
   '</section>';
-}
-function lessonPrimer(lesson){
- const terms=lesson.terms||window.LessonStructure?.[lesson.id]||[];
- const chosen=lesson.id==="S1-U04"?["列表 list","元组 tuple","切片","索引"].map(name=>terms.find(item=>item[0]===name)).filter(Boolean):terms.slice(0,3);
- if(!chosen.length)return "";
- return '<section class="lesson-primer" aria-label="本课关键词"><p class="primer-title">读正文前，先认清本课关键词</p><ol>'+chosen.map(([term,definition])=>'<li><strong>'+esc(term)+'</strong><p>'+esc(definition)+'</p></li>').join("")+'</ol><p class="primer-hint">下面会按顺序继续解释，并用短例子带你看这些概念怎样工作。</p></section>';
 }
 function progressHintLabel(value){return ({none:"未用提示",partial:"使用了部分提示",full:"看过完整示例/答案"})[value]||"未记录提示情况";}
 function progressTime(value){const date=new Date(value);return Number.isNaN(date.valueOf())?value:date.toLocaleString("zh-CN",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"});}
@@ -671,7 +665,7 @@ function show(id){
  clearPracticeResult();
  $("lab").querySelectorAll("details[open]").forEach(details=>{details.open=false;});
  $("breadcrumb").textContent=stages[current.stage]+" / "+current.id+" · "+course.length+" 课（含选修）";
-  $("reading").innerHTML='<div class="eyebrow">'+current.id+' / '+stages[current.stage]+'</div><h1>'+esc(current.title)+'</h1><p class="lead">'+esc(current.lead)+'</p>'+lessonRoadmap(current)+'<div id="lesson-notes" class="prose" tabindex="-1">'+lessonPrimer(current)+readingBody(current)+lessonExtras(current)+'</div>'+lessonWorkbench(current)+practiceGuide(current)+'<div id="lesson-self-check" class="check" tabindex="-1"><strong>自查与学习记录</strong><br>'+esc(current.check)+'</div>'+progressPanel(current)+'<details class="sources"><summary>本课来源与使用边界</summary><p>框架和数据库项目请按本课说明在 VS Code 中运行。</p>'+current.sources.map(s=>'<a href="'+esc(s)+'" target="_blank" rel="noreferrer">'+esc(s)+'</a><br>').join("")+'</details><div class="paging"><button id="previous">← 上一课</button><button id="next">下一课 →</button></div>';
+  $("reading").innerHTML='<div class="eyebrow">'+current.id+' / '+stages[current.stage]+'</div><h1>'+esc(current.title)+'</h1><p class="lead">'+esc(current.lead)+'</p>'+lessonRoadmap(current)+'<div id="lesson-notes" class="prose" tabindex="-1">'+readingBody(current)+lessonExtras(current)+'</div>'+lessonWorkbench(current)+practiceGuide(current)+'<div id="lesson-self-check" class="check" tabindex="-1"><strong>合上讲义，试着解释</strong><p>'+esc(current.check)+'</p><details><summary>对照推理过程</summary><p>'+esc(current.checkReason)+'</p></details></div>'+progressPanel(current)+'<details class="sources"><summary>本课来源与使用边界</summary><p>框架和数据库项目请按本课说明在 VS Code 中运行。</p>'+current.sources.map(s=>'<a href="'+esc(s)+'" target="_blank" rel="noreferrer">'+esc(s)+'</a><br>').join("")+'</details><div class="paging"><button id="previous">← 上一课</button><button id="next">下一课 →</button></div>';
   $("reading").querySelectorAll(".topic-route a").forEach(link=>link.addEventListener("click",event=>{if(event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;event.preventDefault();scrollToLessonTopic(link.hash.split("/topic-")[1], "smooth");}));
  restoreProgressDraft();
  $("code").value=storage.get(current.id)??current.starter;$("stdin").value=storage.get(current.id+":stdin")??current.stdin??"";if($("undo-draft"))$("undo-draft").hidden=!storage.get(current.id+":draft-undo");$("expected").textContent=current.expected;$("task").textContent=current.task;$("hint").textContent=current.hint;$("solution-code").textContent=current.solution;$("solution-code").hidden=true;$("solution").setAttribute("aria-expanded","false");$("output").textContent="先预测，再运行代码。";$("run-status").textContent="代码草稿保存在此浏览器；每次运行使用新的临时目录。";files(current.files||{});
