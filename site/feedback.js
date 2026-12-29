@@ -68,6 +68,101 @@ if _Path("wrong.json").exists():
   if(!/q4[\s\S]*True/.test(s))return "q4 找到一段就算命中。请先输出 q4 和布尔值。";
   return /q4[\s\S]*(?:1\s*\/\s*2|0\.5(?:0*)?)(?!\d)/.test(s)?"":"召回分母用需要的证据数，别用命中的题目数。";
  });
+ checks["S2-U05"]=result("保留 x、w、b 和 dot。最后一行打印加入偏置后的输出。",r=>Number(tokens(r).at(-1))===34,"先让每对特征和权重相乘并求和，再把偏置加一次。",'assert b==2 and dot==32 and list(x)==[1,2,3] and list(w)==[4,5,6], "dot 只保留点积，偏置另加。"');
+ const lines=r=>r.stdout.trim().split(/\r?\n/).map(s=>s.trim());
+ const close=(x,y)=>Math.abs(Number(x)-y)<.0006;
+ const last=r=>lines(r).at(-1);
+ Object.assign(checks,{
+  "S1-U06":result("沿用每行「名次 词 次数」的格式。",r=>tokens(r).join(" ")==="1 model 2 2 python 2","先排完整个列表，再截取前两项。两个词同频时比较词本身。"),
+  "S1-U10":{
+   note:"从 sample.txt 读取，每行输出词和次数。同频按词升序，检查时会换一份文件。",
+   cases:[{label:"原文件",want:"python 2 ai 1"},{label:"大小写与并列",text:"Zoo ai AI zoo cat",want:"ai 2 zoo 2 cat 1"}],
+   check:(r,c)=>tokens(r).join(" ")===c.want?"":"核对读取的文件、大小写和并列顺序。避免打印整个字典。"
+  },
+  "S2-U02":result("把生成器函数命名为 words，每行输出一个词和长度，最后三行与生成顺序一致。",r=>{
+   const words=JSON.parse(r.files["_words.json"]);
+   return lines(r).length>=3&&lines(r).slice(-3).every((s,i)=>s.split(/\s+/).join(" ")===words[i].join(" "))
+  },"每轮把词和它的长度打印在同一行。",`import inspect
+assert inspect.isgeneratorfunction(globals().get("words")), "定义 words()，用 yield 逐个交出词。"
+_words=list(words())
+assert len(_words)==3 and all(isinstance(w,str) and w for w in _words), "检查是否恰好产生三个非空词。"
+import json as _json
+from pathlib import Path as _Path
+_Path("_words.json").write_text(_json.dumps([[w,len(w)] for w in _words]))`),
+  "S2-U03":result("保存 results/summary.json，words 为非负整数，最后打印读回的词数。",r=>{
+   try{const v=JSON.parse(r.files["results/summary.json"]).words;return Number.isInteger(v)&&v>=0&&last(r)===String(v)}catch{return false}
+  },"先确认 results 子目录、文件名和 JSON 语法，再核对 words 与打印的数字。"),
+  "S2-U07":result("按词数降序输出三行，每行是标签和小数占比，至少保留三位小数。",r=>{
+   const v=tokens(r);return v.length===6&&["Python","Math","AI"].every((k,i)=>v[i*2]===k&&close(v[i*2+1],[12,10,8][i]/30))
+  },"分母是所有类别的总词数。排序时把标签与词数绑在一起。"),
+  "S2-U08":task("保留 rows，至少有一篇 0 词文档。可换类别和词数，打印嵌套字典，每类用 count 和 words。",r=>{
+   let actual;
+   try{actual=JSON.parse(last(r).replaceAll("'",'"'))}catch{return "最后一行只打印分类字典。"}
+   const expected=JSON.parse(r.files["_summary.json"]);
+   for(const [name,values] of Object.entries(expected)){
+    if(actual?.[name]?.count!==values.count)return name+" 的篇数不对。0 词也算一篇，缺失或负数要排除。";
+    if(actual[name].words!==values.words)return name+" 的总词数不对。注意同类要累加。";
+   }
+   return Object.keys(actual).length===Object.keys(expected).length?"":"排查是否保留了只有无效记录的类别。";
+  },`import json as _json
+from pathlib import Path as _Path
+_pairs=[(r["category"],r["words"]) if isinstance(r,dict) else tuple(r) for r in rows]
+assert any(n==0 for _,n in _pairs), "至少保留一篇零词文档。"
+_summary={}
+for _key,_n in _pairs:
+    if _n is not None and _n>=0:
+        _group=_summary.setdefault(_key,{"count":0,"words":0})
+        _group["count"]+=1
+        _group["words"]+=_n
+_Path("_summary.json").write_text(_json.dumps(_summary))`),
+  "S3-M01":result("保留 train 和 mean，最后打印中心化后的验证值。",r=>Number(last(r))===20,"用新验证值减去训练均值。不要把验证值放进训练集。",'assert train==[10,20,30] and mean==20, "只用原训练集求均值。"'),
+  "S3-M03":result("每行仍输出长度和类别。",r=>tokens(r).join(" ")==="20 短文本 80 短文本 160 长文本","只有落在旧、新阈值之间的样本会改判。"),
+  "S3-M05":result("保留 points、centers。输出四个中心编号，等距时选靠前的中心。",r=>compact(r)==="[0,0,1,1]","逐点比较距离，注意点 1 到两中心等距。",'assert list(centers)==[0,2] and list(points)==[0,1,9,10], "分组相同也可能没改中心，核对第二个中心。"'),
+  "S3-U02":result("保留 batch、outputs，最后打印输出形状。",r=>/\b4\D+3\b/.test(last(r)),"两个维度分别来自行数和每行输出的长度。",`assert len(batch)==len(outputs)==4, "核对输入和输出的行数。"
+assert all(list(o)==[a,b,2*a+3*b] for (a,b),o in zip(batch,outputs)), "每个样本都要用原来的三列权重计算。"`),
+  "S3-U04":result("保留 xs、ys、w，最后依次输出权重和 x=4 的预测，保留三位小数。",r=>close(tokens(r).at(-2),3)&&close(last(r).split(/\s+/).at(-1),12),"先看权重能否收敛到目标斜率，再用新输入乘权重。",'assert len(xs)==len(ys)==3 and all(y==3*x for x,y in zip(xs,ys)) and abs(w-3)<0.001, "检查训练目标和更新后的权重。"'),
+  "S3-U07":task("保留 train、valid。最后一行按顺序打印轮次、训练损失、验证损失，用空格分隔。",r=>{
+   const a=last(r).split(/\s+/);return a.length===3&&JSON.parse(r.files["_epoch.json"]).every((x,i)=>close(a[i],x))?"":"用验证损失最小的位置读取两条曲线。下标从 0 开始，轮次从 1 开始。"
+  },`assert len(train)==len(valid)>0 and list(valid)!=[1.0,0.7,0.5,0.8], "换一组等长数据，改变验证曲线。"
+_i=list(valid).index(min(valid))
+import json as _json
+from pathlib import Path as _Path
+_Path("_epoch.json").write_text(_json.dumps([_i+1,train[_i],valid[_i]]))`),
+  "S3-U08":result("沿用 model_state.json 或 state.json，新增非空 note，最后两行打印预测和说明。",r=>{
+   try{const s=JSON.parse(r.files["model_state.json"]||r.files["state.json"]);return s.weight===2&&s.bias===1&&typeof s.note==="string"&&s.note.trim()&&Number(lines(r).at(-2))===7&&last(r)===s.note.trim()}catch{return false}
+  },"检查保存的文件里是否真的有 note。说明字段不参与乘法或加法。"),
+  "S4-U05":result("打印残差结果，再打印归一化后的三个数。",r=>{const v=r.stdout.match(/-?\d+\.?\d*/g)||[];return v.length===6&&[1,2,3,-1.22474,0,1.22474].every((x,i)=>close(v[i],x))},"归零的是分支。相加后保留原输入，归一化再改变尺度。"),
+  "S4-U06":result("最后两行输出无遮罩时 a、b 的前两项列表，保留四位小数。",r=>{
+   try{const [a,b]=lines(r).slice(-2).map(JSON.parse);return a.length===2&&b.length===2&&close(a[0],2.5752)&&close(a[1],2.8509)&&b.every(x=>close(x,99))}catch{return false}
+  },"在无遮罩分支中让两个位置都能看到第三项。只改变第三项，再比较前两项。"),
+  "S5-U01":result("沿用阶段名与更新状态，每行一个阶段，新增 few-shot prompting。",r=>["pretrain 更新参数","SFT 更新参数","inference 使用固定参数","few-shot prompting 使用固定参数"].every(v=>lines(r).includes(v)),"把示例放进请求和用梯度更新权重是两个动作。保留原有阶段。"),
+  "S5-U02":result("沿用词表，右侧填 3。分两行打印二维 ID 和掩码列表。",r=>{
+   try{const [a,b]=lines(r).slice(-2).map(JSON.parse);return a.length===2&&b.length===2&&a[0].length===a[1].length&&a.every((row,i)=>Array.isArray(row)&&row.length===b[i].length&&row[0]!==3&&row.every((x,j)=>[0,1,2,3].includes(x)&&b[i][j]===(x===3?0:1)&&(x===3||j===0||row[j-1]!==3)))&&b[0].join()!==b[1].join()}catch{return false}
+  },"两行要等宽、有效长度不同。ID 0 是有效词，只有填充位置对应掩码 0。"),
+  "S5-U03":result("保留 softmax(scores,t)，打印两个温度的概率列表，保留四位小数。",r=>{
+   try{return lines(r).length===2&&lines(r).every(s=>{const a=JSON.parse(s);return a.length===3&&a.every(x=>close(x,1/3))})}catch{return false}
+  },"同一正温度缩放三个相同分数，归一化后每项都应相同。",'assert softmax([1,2,3],0.5)[2]>softmax([1,2,3],2)[2], "换成不同分数时，降温应让最高项概率增大。"'),
+  "S5-E01":result("每行先打印秩，再打印参数量，可附占比。",r=>lines(r).length===3&&[4,8,16].every(k=>lines(r).some(s=>{const [a,b]=s.split(/\s+/).map(Number);return a===k&&b===2048*k})),"两块矩阵的参数量要相加。固定输入输出宽度时，秩翻倍，总数也翻倍。"),
+
+  "S6-U01":result("用 status = 429 检查限流分支。另手动试 200 与 400。",r=>last(r)==="稍后再试","先判断 200，再单独识别限流，不要让通用错误分支提前返回。",'assert status==429, "先切到限流样例。"'),
+  "S6-U02":result("按相似度降序，每行打印标题和分数，至少两位小数。",r=>{const a=tokens(r);return a.length===4&&a[0]==="列表复制"&&Number(a[1])===1&&a[2]==="浅拷贝"&&Math.abs(Number(a[3])-0.97014)<.005},"先按归一化后的相似度排序，再截取两条。只算点积会低估第二项。"),
+  "S6-U03":result("先自行试资料不足。检查时保留 docs、question，输出命中原文、编号与来源。",r=>JSON.parse(r.files["_hits.json"]).some(d=>[d.text,d.id,d.source].every(v=>v&&r.stdout.includes(v))),"逐项对照原文、编号和文件名。检查只确认字段出现，原文能否证明结论仍需自己核读。",`assert question=="生成器", "切换到新问题。"
+_hits=[d for d in docs if question in d["text"]]
+assert _hits, "还没有证据，先加入一条有真实来源的资料。"
+assert len({d["id"] for d in docs})==len(docs), "资料编号必须唯一。"
+import json as _json
+from pathlib import Path as _Path
+_Path("_hits.json").write_text(_json.dumps(_hits))`),
+  "S6-U05":result("一次运行依次展示零计数失败和未知工具两种提示。",r=>/count|计数|分母|大于/.test(r.stdout)&&/未知工具|工具不存在|未注册/.test(r.stdout)&&!r.stdout.includes("工具结果:"),"区分参数不合法与工具未注册。捕获第一种错误后继续检查下一项。"),
+  "S6-U06":result("保留 observations 和 max_steps，输出中明确写出尚无最终答案。",r=>/尚无最终答案|尚未产生最终答案|未得到最终答案/.test(r.stdout)&&!r.stdout.includes("已根据工具结果完成"),"用循环耗尽时的分支报告未完成，不能把中间结果说成最终答案。",'assert max_steps==1 and observations==[12], "只允许一次调用，保留该次的观察值。"'),
+  "S6-U07":result("保留 memory、context 和原问题，打印完整上下文。",r=>["中文","先例子后原理","请解释浅拷贝","浅拷贝内部对象仍可能共享"].every(s=>r.stdout.includes(s)),"核对输出中是否同时出现风格、语言、问题和工具结果。",'assert memory.get("language")=="中文" and "中文" in str(context), "既要存入偏好，也要接入本次请求。"'),
+  "S7-E01":result("沿用示例，打印路径和 parse_qs 的结果。",r=>compact(r)==='/api/posts{"page":["2"]}',"问号前后分别交给 path 与 query。parse_qs 会把同名参数的值放入列表。"),
+  "S7-E07":result("保留 data，使用纯空格标题，输出「拒绝」。",r=>last(r)==="拒绝","先去掉首尾空白再判断；本机仍需核对拒绝后没有新记录。",'assert data.get("title") and not data["title"].strip(), "使用非空的纯空白字符串测试。"'),
+  "S7-E08":result("保留 JSON 字符串 body，打印解码得到的标题。请求联调在正文实验中另试。",r=>last(r)==="AI","核对序列化前的键和解码后读取的键。",'import json as _json\nassert _json.loads(body).get("title")=="AI", "请求体缺少 title 字段。"'),
+  "S7-E10":result("保留 sessions，按顺序打印原用户和退出后查询的结果。",r=>tokens(r).join()==="lin01,None","用同一个键查询两次。退出后用 get 观察缺失值。",'assert "demo" not in sessions, "服务端会话仍然存在。"'),
+  "S7-E11":result("保留 check(user, owner)，打印访客、本人、他人三次结果，并换作者复测。",r=>tokens(r).join()==="401,200,403","区分未登录和已登录但不是作者。",'assert check(None,7)==401 and check(7,7)==200 and check(1,7)==403, "更换作者后仍要按身份比较，不能写死用户 1。"'),
+  "S7-E15":result("保留给定日志，输出一个 5xx 数量。另用 499、500、599、600 验证边界。",r=>last(r)==="2","先按百位区分请求错误和服务错误。不要把 404、422 算进来。",'assert list(codes)==[200,201,404,422,502,503], "检查时使用原始日志。"')
+ });
  return checks;
 })();
 // Each call is made in a fresh worker run. No example rewrites the learner's source.
@@ -384,3 +479,77 @@ window.lessonClues={
   "先把两份结果的第一行编号写在一起。你比较的是同一个样本吗？"
  ]
 };
+
+// Run the learner's page with the same opaque origin as the preview.
+// The check observes the rendered page, not a particular implementation.
+const browserExercises={
+ "S7-E02":["沿用 form 和 output，提交后显示 JSON。",()=>{
+  const form=document.querySelector("form");
+  if(!form)return "保留表单，让提交事件有明确的目标。";
+  const data={title:"练习帖",body:"正文样本",board:"AI"};
+  for(const [name,value] of Object.entries(data)){
+   const el=form.elements.namedItem(name);
+   if(!el)return "表单缺少 name 为 "+name+" 的控件。";
+   if(el.tagName==="SELECT")data[name]=el.options[0].value;
+   el.value=data[name];
+  }
+  form.requestSubmit();
+  const actual=JSON.parse(document.querySelector("output").textContent);
+  for(const k of Object.keys(data))if(!actual[k]||actual[k]!==data[k])return "检查提交结果中的 "+k+" 与实际输入是否一致。";
+ }],
+ "S7-E03":["保留 .bar、输入框和按钮，实际量取宽度与换行位置。",()=>{
+  const bar=document.querySelector(".bar");
+  if(bar.clientWidth!==190)return "检查容器宽度，应为 190 px。";
+  if(bar.querySelector("button").getBoundingClientRect().top<bar.querySelector("input").getBoundingClientRect().bottom)return "按钮仍在第一行。核对 flex-wrap 与控件宽度。";
+ }],
+ "S7-E04":["用 output 显示 Python 分区的标题。",()=>{
+  if(document.querySelector("output").textContent.trim()!=="切片")return "检查过滤条件。先保留 Python 对象，再提取标题。";
+ }],
+ "S7-E05":["保留 #title、按钮和 #list。依次试空格和有效标题。",()=>{
+  const box=document.querySelector("#title"),list=document.querySelector("#list"),button=document.querySelector("button");
+  const before=list.innerHTML;
+  box.value="   ";button.click();
+  if(list.innerHTML!==before)return "空格提交后列表发生了变化。先排除空白，再新增行。";
+  box.value="测试帖子";button.click();
+  if(!list.textContent.includes("测试帖子"))return "正常输入没有发布。核对提前返回的条件。";
+  if(box.value)return "发布成功后输入框仍有内容。";
+ }],
+ "S7-E06":["保留原按钮与两个延时，比较两次返回后的显示。",async()=>{
+  const out=document.querySelector("output"),wait=ms=>new Promise(done=>setTimeout(done,ms));
+  document.querySelector("button").click();await wait(300);
+  if(out.textContent.trim()!=="AI")return "新请求先返回时，页面应该已经显示 AI。";
+  await wait(500);
+  if(out.textContent.trim()!=="AI")return "旧请求覆盖了新结果。写入前再次比较请求编号。";
+ }],
+ "S7-E14":["在 output 显示数量和标题。测试无筛选、命中和空结果。",()=>{
+  const input=document.querySelector("input"),out=document.querySelector("output");
+  for(const [q,expected] of [["",2],["切片",1],["不存在",0]]){
+   input.value=q;input.dispatchEvent(new Event("input",{bubbles:true}));
+   const s=out.textContent;
+   if(Number(s.match(/\d+/)?.[0])!==expected||s.includes("切片")!==(expected>0)||s.includes("检索")!==(expected===2))return "搜索「"+(q||"空字符串")+"」时，数量和匹配标题应同步更新。";
+  }
+ }]
+};
+for(const [id,[note,probe]] of Object.entries(browserExercises)){
+ window.exerciseFeedback[id]={note,cases:[{label:"页面行为"}],probe,check:r=>r.issue};
+}
+function testPreview(code,probe){
+ return new Promise(resolve=>{
+  const frame=document.createElement("iframe");
+  frame.sandbox="allow-scripts allow-forms";
+  frame.style.cssText="position:fixed;left:0;top:0;width:420px;height:320px;opacity:0;pointer-events:none";
+  const finish=issue=>{
+   clearTimeout(timer);window.removeEventListener("message",receive);frame.remove();
+   resolve({exitCode:0,issue,stdout:""});
+  };
+  const receive=e=>{
+   if(e.source===frame.contentWindow&&typeof e.data?.lessonResult==="string")finish(e.data.lessonResult);
+  };
+  const timer=setTimeout(()=>finish("未收到页面结果。请先预览，核对脚本和页面结构，再回到前台重试。"),5000);
+  window.addEventListener("message",receive);
+  frame.tabIndex=-1;
+  frame.setAttribute('aria-hidden','true');
+  frame.srcdoc=previewDocument(code)+'<script>addEventListener("load",async()=>{await new Promise(requestAnimationFrame);let lessonResult;try{lessonResult=await ('+probe.toString()+')()||""}catch{lessonResult="无法读取页面结果。核对题目指定的元素和输出格式，先在预览中操作一次。"}parent.postMessage({lessonResult},"*")})<\/script>';
+  document.body.append(frame);
+ });
+}

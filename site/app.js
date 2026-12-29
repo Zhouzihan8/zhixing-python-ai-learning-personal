@@ -135,6 +135,7 @@ function diagram(l){
 }
 function wireDiagram(){
  window.conceptLabs.wire(current.id);
+ wireContrast(current.id);
  window.StudyDemos?.wire();
  if($("slice-start")){const update=()=>{let a=+$("slice-start").value,b=+$("slice-stop").value,norm=n=>Math.min(5,Math.max(0,n<0?5+n:n)),s=norm(a),e=norm(b);$("slice-view").innerHTML='<svg viewBox="0 0 650 100" role="img" aria-label="切片选中位置">'+[10,20,30,40,50].map((n,i)=>'<rect x="'+(i*128+2)+'" y="15" width="115" height="48" rx="4" fill="'+(i>=s&&i<e?"#bad5b8":"#eef2eb")+'"/><text x="'+(i*128+59)+'" y="45" text-anchor="middle">'+n+'</text><text x="'+(i*128+59)+'" y="88" text-anchor="middle" fill="#7b8e80" font-size="12">索引 '+i+'</text>').join("")+"</svg>"};$("slice-start").oninput=update;$("slice-stop").oninput=update;update();}
  if($("score")){const update=()=>{let v=+$("score").value,m=Math.max(v,1),raw=[v,1,0].map(n=>Math.exp(n-m)),sum=raw.reduce((a,b)=>a+b);$("score-value").textContent=v;$("attention-view").innerHTML='<svg viewBox="0 0 650 130" role="img" aria-label="注意力权重">'+raw.map((n,i)=>{let p=n/sum;return '<text x="0" y="'+(25+i*42)+'" font-size="13">位置 '+i+'</text><rect x="65" y="'+(8+i*42)+'" width="'+(p*475)+'" height="26" rx="3" fill="#82b098"/><text x="'+(75+p*475)+'" y="'+(25+i*42)+'" font-size="12">'+p.toFixed(3)+'</text>'}).join("")+"</svg>"};$("score").oninput=update;update();}
@@ -227,7 +228,7 @@ function readingBody(lesson){
  const frontend=lesson.id==="S7-E08"
   ? '<iframe loading="lazy" title="交互实验：词频请求与响应" src="./count.html" style="width:100%;height:500px;border:0;border-radius:10px"></iframe>'
   : "";
- const visual='<div id="lesson-visual" tabindex="-1">'+diagram(lesson)+frontend+explanation+
+ const visual='<div id="lesson-visual" tabindex="-1">'+diagram(lesson)+contrastPanel(lesson.id)+frontend+explanation+
   (window.transferTasks[lesson.id]?'<button type="button" data-lesson-jump="lab">去练习区，用新数据验证</button>':'')+'</div>';
  const content=html.slice(0,next)+visual+html.slice(next);
  const review=practiceChecks[lesson.id]?.reviewHeading;
@@ -480,29 +481,6 @@ const practiceChecks={
   ],
   check(){return "";}
  },
- "S2-U05":{
-  reviewHeading:"广播从末尾对齐",
-  buttonLabel:"检查广播加练",
-  reference:"def add_bias(rows, bias):\n    return [[value + offset for value, offset in zip(row, bias)]\n            for row in rows]",
-  note:"可选的广播加练。上面的点积任务可直接运行，结果应为 34。做加练时，在代码框定义 add_bias(rows, bias)，给每行加同一个偏置向量并返回二维列表。每行是一条样本，bias 的每项对应一列特征。可以用列表循环，也可以用 NumPy 并以 .tolist() 返回。检查会调用函数三次，无需读取输入。",
-  cases:[
-   {label:"3 行、2 列",rows:[[1,2],[3,4],[5,6]],bias:[10,20],expected:[[11,22],[13,24],[15,26]]},
-   {label:"2 行、3 列",rows:[[1,2,3],[4,5,6]],bias:[10,20,30],expected:[[11,22,33],[14,25,36]]},
-   {label:"行数与列数相同",rows:[[1,2],[3,4]],bias:[10,-5],expected:[[11,-3],[13,-1]]}
-  ].map(({label,rows,bias,expected})=>({
-   label,
-   suffix:[
-    "assert callable(globals().get('add_bias')), '请先定义 add_bias(rows, bias)'",
-    "checked_rows = add_bias("+JSON.stringify(rows)+", "+JSON.stringify(bias)+")",
-    "assert isinstance(checked_rows, list), '请返回二维列表。NumPy 数组可用 .tolist() 转成列表'",
-    "assert len(checked_rows) == "+rows.length+", '输出行数应和输入相同。检查是否把样本与 bias 按行配对，或被 zip 截断'",
-    "for checked_index, (checked_row, expected_row) in enumerate(zip(checked_rows, "+JSON.stringify(expected)+")):",
-    "    assert isinstance(checked_row, list) and len(checked_row) == len(expected_row), '检查特征轴：每行输出的列数应与原矩阵相同'",
-    "    assert checked_row == expected_row, f'第 {checked_index + 1} 行结果为 {checked_row}，应为 {expected_row}。检查是否按行加了同一个数；每列应加对应的 bias 项'"
-   ].join("\n")
-  })),
-  check(){return "";}
- },
  "S3-U06":{
   review:"lesson-visual",
   note:"加入第三批 (2, 4) 后，把总体准确率作为第一行小数输出。",
@@ -547,6 +525,28 @@ const practiceChecks={
   }
  }
 };
+window.transferTasks["S2-U05"]={
+  reviewHeading:"广播从末尾对齐",
+  reference:"def add_bias(rows, bias):\n    return [[value + offset for value, offset in zip(row, bias)]\n            for row in rows]",
+  note:"可选的广播加练。做加练时，在代码框定义 add_bias(rows, bias)，给每行加同一个偏置向量并返回二维列表。每行是一条样本，bias 的每项对应一列特征。可以用列表循环，也可以用 NumPy 并以 .tolist() 返回。检查会调用函数三次，无需读取输入。",
+  cases:[
+   {label:"3 行、2 列",rows:[[1,2],[3,4],[5,6]],bias:[10,20],expected:[[11,22],[13,24],[15,26]]},
+   {label:"2 行、3 列",rows:[[1,2,3],[4,5,6]],bias:[10,20,30],expected:[[11,22,33],[14,25,36]]},
+   {label:"行数与列数相同",rows:[[1,2],[3,4]],bias:[10,-5],expected:[[11,-3],[13,-1]]}
+  ].map(({label,rows,bias,expected})=>({
+   label,
+   suffix:[
+    "assert callable(globals().get('add_bias')), '请先定义 add_bias(rows, bias)'",
+    "checked_rows = add_bias("+JSON.stringify(rows)+", "+JSON.stringify(bias)+")",
+    "assert isinstance(checked_rows, list), '请返回二维列表。NumPy 数组可用 .tolist() 转成列表'",
+    "assert len(checked_rows) == "+rows.length+", '输出行数应和输入相同。检查是否把样本与 bias 按行配对，或被 zip 截断'",
+    "for checked_index, (checked_row, expected_row) in enumerate(zip(checked_rows, "+JSON.stringify(expected)+")):",
+    "    assert isinstance(checked_row, list) and len(checked_row) == len(expected_row), '检查特征轴：每行输出的列数应与原矩阵相同'",
+    "    assert checked_row == expected_row, f'第 {checked_index + 1} 行结果为 {checked_row}，应为 {expected_row}。检查是否按行加了同一个数；每列应加对应的 bias 项'"
+   ].join("\n")
+  })),
+  check(){return "";}
+ };
 function setRunBusy(running){
  busy=running;
  $("run").disabled=running;
@@ -558,7 +558,7 @@ function clearPracticeResult(){
  $("practice-review").hidden=true;
 }
 function labDraftChanged(){
- if(current?.web){$("preview").hidden=true;$("run-status").textContent="已修改，点击预览更新页面。";return;}
+ if(current?.web){clearPracticeResult();$("preview").hidden=true;$("run-status").textContent="已修改，点击预览更新页面。";return;}
  clearPracticeResult();
  if(!runVisible)return;
  runVisible=false;
@@ -582,7 +582,7 @@ async function checkPractice(transfer=false){
    const inputs={...lesson.files};
    if(example.text!==undefined)inputs["sample.txt"]=example.text;
    const submitted=example.suffix?code+"\n\n"+example.suffix:code;
-   const result=await executeInPythonWorker({id:lesson.id,code:submitted,stdin:example.stdin??stdin,files:inputs,hideInputPrompts:spec.hideInputPrompts});
+   const result=spec.probe?await testPreview(code,spec.probe):await executeInPythonWorker({id:lesson.id,code:submitted,stdin:example.stdin??stdin,files:inputs,hideInputPrompts:spec.hideInputPrompts});
    if(!sameDraft())return;
    const issue=result.exitCode===0?spec.check(result,example):
     (result.error||result.stderr||"程序运行失败").trim().split(/\r?\n/).at(-1);
@@ -612,7 +612,7 @@ $("practice-review").onclick=()=>{
  const walkthrough=spec?.review==="lesson-visual"||spec?.reviewHeading===lessonHeading
   ? $("lesson-walkthrough"):null;
  if(walkthrough)walkthrough.open=true;
- const section=walkthrough?.querySelector("summary")||$(spec?.review||"lesson-review")||$("lesson-notes");
+ const section=walkthrough?.querySelector("summary")||$(spec?.review||"lesson-review")||$("lesson-visual")||$("lesson-notes");
  if(!section)return;
  setLabOpen(false);
  section.scrollIntoView({block:"start"});
@@ -676,8 +676,8 @@ function show(id){
  }
  $("practice-check-note").textContent=practiceCheck?.note||"";
  $("check-practice").textContent=practiceCheck?.buttonLabel||"检查我的改动";
- $("practice-reference").hidden=!practiceCheck?.reference;
- $("practice-reference").querySelector("pre").textContent=practiceCheck?.reference||"";
+ $("practice-reference").hidden=!transfer?.reference;
+ $("practice-reference").querySelector("pre").textContent=transfer?.reference||"";
  clearPracticeResult();
  $("lab").querySelectorAll("details[open]").forEach(details=>{details.open=false;});
  $("breadcrumb").textContent=stages[current.stage]+" / "+current.id+" · "+course.length+" 课（含选修）";

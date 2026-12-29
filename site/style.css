@@ -242,3 +242,17 @@ body[data-stage] .prose h2,body[data-stage] .prose h3{color:var(--stage-ink)}
 @media(prefers-reduced-motion:no-preference){.weight-track span,.rank-pair span{transition:width .2s,height .2s}}
 #lesson-notes :is(p,li){overflow-wrap:anywhere}
 @media(max-width:650px){#lesson-visual:has(#join-kind) .metric-table th{padding-inline:1px;font-size:11px}}
+
+.compare-lab{border-inline-start:3px solid var(--accent,#277264);padding:0 0 0 1em;margin:1.3em 0 1.7em;overflow-wrap:anywhere}
+.compare-lab label{display:flex;align-items:center;gap:.6em;flex-wrap:wrap;margin:.5em 0;cursor:pointer}
+.compare-lab input[type=checkbox]{width:1.2em;height:1.2em}
+.compare-lab input[type=range]{max-width:100%}
+.compare-lab select{font:inherit;padding:.2em .6em}
+.compare-path,.wrap-example,.cluster-ruler{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin:.65em 0}
+.compare-path span,.compare-path b,.wrap-example span,.cluster-ruler span{padding:.35em .65em;background:#edf1f0;color:#263934;border-radius:5px}
+.compare-path b,.cluster-ruler .center{background:#196458;color:white}
+.cluster-ruler{flex-wrap:nowrap;gap:2px}
+.cluster-ruler span{flex:1;text-align:center;padding:.3em 0;font-size:14px}
+.wrap-example{max-width:100%;outline:1px dashed #74857c}
+.wrap-example span{font-size:13px;width:150px;box-sizing:border-box}
+.wrap-example span+span{width:60px}

@@ -62,11 +62,14 @@ function configureWebLab(l){
  };
 }
 
+function previewDocument(code){
+ return '<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'; form-action \'none\'; base-uri \'none\'">'+
+  '<style>body{font:16px/1.6 system-ui;color:#173e36;overflow-wrap:anywhere}input,button{max-width:100%;font:inherit}output{display:block}</style>'+
+  '<script>document.addEventListener("submit",e=>e.preventDefault());window.onerror=(msg)=>{const p=document.createElement("p");p.textContent=msg;document.body.append(p)}<\/script>'+code;
+}
 function previewWeb(){
  const frame=$("preview");
- frame.srcdoc='<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'; form-action \'none\'; base-uri \'none\'">'+
-  '<style>body{font:16px/1.6 system-ui;color:#173e36;overflow-wrap:anywhere}input,button{max-width:100%;font:inherit}output{display:block}</style>'+
-  '<script>window.onerror=(msg)=>{const p=document.createElement("p");p.textContent=msg;document.body.append(p)}<\/script>'+$("code").value;
+ frame.srcdoc=previewDocument($("code").value);
  frame.hidden=false;
  $("run-status").textContent="预览已更新。修改后再点一次预览。";
 }
