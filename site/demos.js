@@ -31,13 +31,13 @@ window.StudyDemos = (() => {
   if(l.id==="S2-U05")return wrap("广播不是把维度随意凑在一起",'<label>B 的形状 <select id="broadcast-shape"><option value="1,3">[1, 3]</option><option value="2,1">[2, 1]</option><option value="2,2">[2, 2]（不兼容）</option></select></label>',"A 固定为 [[1,2,3],[4,5,6]]，形状 [2,3]；从尾部对齐，维度必须相等或其中一个为 1。这里显示逐元素相加，不是矩阵乘法。");
   if(["S3-U03","S3-U04"].includes(l.id))return wrap("看一次参数更新怎样改变损失",'<label>w <input id="gradient-w" type="range" min="-1" max="4" step="any" value=".5"></label> <button id="gradient-step">做一步梯度下降</button>',"单样本 x=2，目标 y=4，预测 ŷ=w×x，损失 L=(ŷ−y)²，学习率 0.1。先算梯度，再更新参数；这不是完整网络训练。");
   if(["S4-U03","S4-U06"].includes(l.id))return wrap("从分数、掩码到加权结果",'<label>查询位置 <select id="query-position"><option value="0">位置 0</option><option value="1" selected>位置 1</option><option value="2">位置 2</option></select></label> <label><input id="causal-enabled" type="checkbox" checked>因果掩码</label> <label><input id="change-last-value" type="checkbox">改位置 2 的 V 为 [8,1]</label>',"单头示例：Q=K=[[1,0],[0,1],[1,1]]，V=[[1,0],[0,2],[2,1]]。分数除以 √2，再屏蔽未来位置、softmax，最后按权重加权 V；省略学习投影和多头拼接。");
-  if(l.id==="S5-U03")return wrap("温度改变概率分布",'<label>温度 <input id="temperature" type="range" min=".2" max="2" step=".1" value="1"></label>',"教学 logits=[3,2,1]，按 softmax(logits/T) 计算三个候选的概率。它只说明采样分布，不执行真实语言模型，也不承诺输出质量随温度单调变化。");
+  if(l.id==="S5-U03")return wrap("温度改变概率分布",'<label><input type="checkbox" id="equal-logits"> 三个分数都改成 2</label><label>温度 <input id="temperature" type="range" min=".2" max="2" step=".1" value="1"></label>',"默认 logits=[1,2,3]，按 softmax(logits/T) 计算三个候选的概率。它只说明采样分布，不执行真实语言模型，也不承诺输出质量随温度单调变化。");
   if(l.id==="S6-U02")return wrap("检索到的资料决定回答依据",'<label>检索问题 <input id="retrieval-query" value="python 函数 参数"></label> <label>每段词数 <select id="chunk-size"><option>3</option><option selected>6</option></select></label>',"这个本地示意采用词项重合评分，分词按空白，非 embedding 检索。先看评分与原文，再去本课 VS Code 实践运行真实向量检索。");
   if(l.id==="S6-U03")return wrap("追踪一条证据怎样进入答案",'<label>检索结果 <select id="rag-evidence"><option value="hit">命中 c1</option><option value="missing">未找到依据</option></select></label>',"保持问题不变，切换检索结果。模拟回答使用课内的规则函数。到 VS Code 换成真实模型后，逐条核对回答与所引资料。");
   return "";
  }
  function bars(values,labels){
-  return '<svg viewBox="0 0 650 150" role="img" aria-label="计算结果">'+values.map((p,i)=>'<text x="0" y="'+(25+i*45)+'" font-size="13">'+labels[i]+'</text><rect x="100" y="'+(8+i*45)+'" width="'+(p*450)+'" height="28" rx="3" fill="#82b098"/><text x="'+(110+p*450)+'" y="'+(26+i*45)+'" font-size="12">'+num(p)+'</text>').join("")+'</svg>';
+  return values.map((p,i)=>'<div class="prob-row"><span>'+labels[i]+'</span><span class="prob-track"><span style="width:'+p*100+'%"></span></span><b>'+num(p)+'</b></div>').join("");
  }
  function wire(){
   const out=el("demo-result");if(!out)return;
@@ -355,8 +355,8 @@ window.StudyDemos = (() => {
    el("query-position").onchange=update;el("causal-enabled").onchange=update;el("change-last-value").onchange=update;update();
   }
   if(el("temperature")){
-   const update=()=>{let t=+el("temperature").value,s=[3,2,1].map(x=>x/t),m=Math.max(...s),e=s.map(x=>Math.exp(x-m)),sum=e.reduce((a,b)=>a+b);out.innerHTML="<p>温度 T = "+t+"</p>"+bars(e.map(x=>x/sum),["候选 A","候选 B","候选 C"])};
-   el("temperature").oninput=update;el("temperature").onchange=update;update();
+   const update=()=>{let t=+el("temperature").value,s=(el("equal-logits").checked?[2,2,2]:[1,2,3]).map(x=>x/t),m=Math.max(...s),e=s.map(x=>Math.exp(x-m)),sum=e.reduce((a,b)=>a+b);out.innerHTML="<p>温度 T = "+t+"</p>"+bars(e.map(x=>x/sum),["候选 A","候选 B","候选 C"])+"<p>"+(el("equal-logits").checked?"三个分数同除以 T 后仍相等，每项的概率都是 1/3。":"调低温度，比较 C 和 A 的差距。分数之差除以更小的正数后变大，最高分占比随之上升。")+"</p>"};
+   el("equal-logits").onchange=update;el("temperature").oninput=update;el("temperature").onchange=update;update();
   }
   if(el("retrieval-query")){
    const docs=["python 函数 使用 参数 和 返回值","python 列表 用于 保存 多个 元素","注意力 通过 权重 聚合 信息"];

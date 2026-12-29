@@ -137,7 +137,7 @@ function wireDiagram(){
  window.conceptLabs.wire(current.id);
  wireContrast(current.id);
  window.StudyDemos?.wire();
- if($("slice-start")){const update=()=>{let a=+$("slice-start").value,b=+$("slice-stop").value,norm=n=>Math.min(5,Math.max(0,n<0?5+n:n)),s=norm(a),e=norm(b);$("slice-view").innerHTML='<svg viewBox="0 0 650 100" role="img" aria-label="切片选中位置">'+[10,20,30,40,50].map((n,i)=>'<rect x="'+(i*128+2)+'" y="15" width="115" height="48" rx="4" fill="'+(i>=s&&i<e?"#bad5b8":"#eef2eb")+'"/><text x="'+(i*128+59)+'" y="45" text-anchor="middle">'+n+'</text><text x="'+(i*128+59)+'" y="88" text-anchor="middle" fill="#7b8e80" font-size="12">索引 '+i+'</text>').join("")+"</svg>"};$("slice-start").oninput=update;$("slice-stop").oninput=update;update();}
+ if($("slice-start")){const update=()=>{let a=+$("slice-start").value,b=+$("slice-stop").value,norm=n=>Math.min(5,Math.max(0,n<0?5+n:n)),s=norm(a),e=norm(b);$("slice-view").innerHTML='<svg viewBox="0 0 650 100" role="img" aria-label="切片选中位置">'+[10,20,30,40,50].map((n,i)=>'<rect x="'+(i*128+2)+'" y="15" width="115" height="48" rx="4" fill="'+(i>=s&&i<e?"#bad5b8":"#eef2eb")+'"/><text x="'+(i*128+59)+'" y="45" text-anchor="middle">'+n+'</text><text x="'+(i*128+59)+'" y="88" text-anchor="middle" fill="#7b8e80" font-size="12">索引 '+i+'</text>').join("")+"</svg><div class='slice-output'>numbers["+a+":"+b+"] → ["+[10,20,30,40,50].slice(a,b).join(", ")+"]"+(s>=e?" · 正步长时起点不小于终点，结果为空":"")+"</div>"};$("slice-start").oninput=update;$("slice-stop").oninput=update;update();}
  if($("score")){const update=()=>{let v=+$("score").value,m=Math.max(v,1),raw=[v,1,0].map(n=>Math.exp(n-m)),sum=raw.reduce((a,b)=>a+b);$("score-value").textContent=v;$("attention-view").innerHTML='<svg viewBox="0 0 650 130" role="img" aria-label="注意力权重">'+raw.map((n,i)=>{let p=n/sum;return '<text x="0" y="'+(25+i*42)+'" font-size="13">位置 '+i+'</text><rect x="65" y="'+(8+i*42)+'" width="'+(p*475)+'" height="26" rx="3" fill="#82b098"/><text x="'+(75+p*475)+'" y="'+(25+i*42)+'" font-size="12">'+p.toFixed(3)+'</text>'}).join("")+"</svg>"};$("score").oninput=update;update();}
 }
 function lessonExtras(lesson){
@@ -217,6 +217,10 @@ function readingBody(lesson){
   html=html.slice(0,target.index)+'<details id="lesson-topic-'+titleIndex+'" class="lesson-walkthrough"><summary>'+esc(label)+
    "</summary>"+html.slice(sectionStart,end)+"</details>"+html.slice(end);
  }
+ if(lesson.id==="S4-U02"){
+  const boundary=endOfTopic(html,topicHeading(html,1));
+  html=html.slice(0,boundary)+contrastPanel(lesson.id)+html.slice(boundary);
+ }
  const heading=lesson.visualAfter||study?.after||demoHeadings[lesson.id];
  const anchor=topicHeading(html,headings.indexOf(heading)+1);
  const next=anchor?endOfTopic(html,anchor):html.length;
@@ -228,7 +232,7 @@ function readingBody(lesson){
  const frontend=lesson.id==="S7-E08"
   ? '<iframe loading="lazy" title="交互实验：词频请求与响应" src="./count.html" style="width:100%;height:500px;border:0;border-radius:10px"></iframe>'
   : "";
- const visual='<div id="lesson-visual" tabindex="-1">'+diagram(lesson)+contrastPanel(lesson.id)+frontend+explanation+
+ const visual='<div id="lesson-visual" tabindex="-1">'+diagram(lesson)+(lesson.id==="S4-U02"?"":contrastPanel(lesson.id))+frontend+explanation+
   (window.transferTasks[lesson.id]?'<button type="button" data-lesson-jump="lab">去练习区，用新数据验证</button>':'')+'</div>';
  const content=html.slice(0,next)+visual+html.slice(next);
  const review=practiceChecks[lesson.id]?.reviewHeading;
@@ -474,8 +478,9 @@ const practiceChecks={
  },
  "S1-U07":{
   reviewHeading:"参数的几种常用传法",
-  note:"网页会调用你的 count_words，分别检查省略 ignore 和显式传入 ignore='ai'。",
+  note:"网页会调用你的 count_words，检查默认值，再分别忽略 ai 和 red。",
   cases:[
+   {label:"改变文本与忽略词",suffix:'assert count_words("red Blue green BLUE", ignore="red")=={"blue":2,"green":1}, "换掉文本和忽略词后，不能只过滤 ai。"'},
    {label:"省略 ignore",suffix:'assert count_words("AI Python AI") == {"ai": 2, "python": 1}, "省略 ignore 时仍要统计所有词"'},
    {label:"显式传入 ignore",suffix:'assert count_words("AI Python AI", ignore="ai") == {"python": 1}, "传入 ignore 时要跳过指定词"'}
   ],
@@ -590,6 +595,28 @@ async function checkPractice(transfer=false){
    messages.push(example.label+" · "+(issue||"通过"));
    if(issue&&result.stdout)messages.push("实际输出："+result.stdout.trim());
   }
+  if(!transfer&&passed===spec.cases.length&&dataProbes[lesson.id]){
+   let tested=0;
+   for(const probe of dataProbes[lesson.id]){
+    const [key,,value,want,hint]=probe;
+    const result=await executeInPythonWorker({id:lesson.id,code:withProbe(code,probe),stdin,files:{}});
+    if(!sameDraft())return;
+    const seen=result.stdout.trim();
+    if(seen==="__NO_FIXTURE__"){
+     messages.push("没有识别到原示例的数据定义，复测已跳过。请手动试 "+dataProbes[lesson.id].map(p=>JSON.stringify(p[2])+" → "+p[3]).join("、")+"。");
+     break;
+    }
+    const normalized=want.startsWith("[")?seen.replace(/\s/g,"").replaceAll("'",'"'):
+     key==="text"?seen.split(/\s+/).at(-1):seen.replace(/\s+/g," ");
+    const match=normalized===want;
+    if(result.exitCode||!match){
+     report.textContent="原样例通过，换数据后还需调整。\n"+(key==="for"?"遍历数据":key)+" → "+JSON.stringify(value)+"\n"+hint+"\n实际结果："+(result.exitCode?(result.error||result.stderr).trim().split(/\r?\n/).at(-1):seen||"无输出");
+     $("practice-review").hidden=false;return;
+    }
+    tested++;
+   }
+   if(tested)messages.push("换数据复测 · "+tested+" 组通过");
+  }
   report.textContent=(transfer?"换数据":"原题")+" · "+passed+" / "+spec.cases.length+" 组通过\n"+messages.join("\n");
   if(passed===spec.cases.length)report.textContent+=transfer?"\n再自己构造一组容易出错的输入，解释预期。":"\n本次只核对指定样例。"+(window.transferTasks[lesson.id]?"展开下方「换数据」继续验证。":"试着解释上一步为什么有效。");
   $("practice-review").hidden=passed===spec.cases.length;
@@ -612,7 +639,7 @@ $("practice-review").onclick=()=>{
  const walkthrough=spec?.review==="lesson-visual"||spec?.reviewHeading===lessonHeading
   ? $("lesson-walkthrough"):null;
  if(walkthrough)walkthrough.open=true;
- const section=walkthrough?.querySelector("summary")||$(spec?.review||"lesson-review")||$("lesson-visual")||$("lesson-notes");
+ const section=(current.id==="S4-U02"&&document.querySelector("#lesson-notes .compare-lab"))||walkthrough?.querySelector("summary")||$(spec?.review||"lesson-review")||$("lesson-visual")||$("lesson-notes");
  if(!section)return;
  setLabOpen(false);
  section.scrollIntoView({block:"start"});
@@ -674,7 +701,7 @@ function show(id){
   $("prior-link").href="#"+back.id;
   $("prior-link").textContent="回看 "+back.id+" · "+back.title;
  }
- $("practice-check-note").textContent=practiceCheck?.note||"";
+ $("practice-check-note").textContent=(practiceCheck?.note||"")+(dataProbes[current.id]?" 检查时会在临时副本中替换示例输入，保留你的草稿。":"");
  $("check-practice").textContent=practiceCheck?.buttonLabel||"检查我的改动";
  $("practice-reference").hidden=!transfer?.reference;
  $("practice-reference").querySelector("pre").textContent=transfer?.reference||"";

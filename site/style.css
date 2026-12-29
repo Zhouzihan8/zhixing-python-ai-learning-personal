@@ -256,3 +256,14 @@ body[data-stage] .prose h2,body[data-stage] .prose h3{color:var(--stage-ink)}
 .wrap-example{max-width:100%;outline:1px dashed #74857c}
 .wrap-example span{font-size:13px;width:150px;box-sizing:border-box}
 .wrap-example span+span{width:60px}
+
+.slice-output{font:14px/1.7 Consolas,monospace;overflow-wrap:anywhere}
+@media(max-width:650px){
+ .figure #slice-view svg{min-width:0;width:100%}
+ .figure #slice-view svg text{font-size:28px}
+ .figure:has(#slice-view) figcaption::after{content:none}
+ .figure:has(#slice-view) .slider-row{flex-wrap:wrap;gap:8px}
+}
+.prob-row{display:grid;grid-template-columns:auto minmax(0,1fr) 5ch;align-items:center;gap:12px;margin:.6em 0;font-variant-numeric:tabular-nums}
+.prob-track{background:#e3ebe7;border-radius:4px;overflow:hidden}
+.prob-track span{display:block;height:16px;background:#357960}

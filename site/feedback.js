@@ -2,15 +2,15 @@
 window.exerciseFeedback=(()=>{
  const tokens=r=>r.stdout.trim().split(/\s+/);
  const numbers=r=>tokens(r).map(Number);
- const compact=r=>r.stdout.trim().replace(/\s/g,"").replaceAll("'",'"');
+ const compact=r=>r.stdout.trim().replace(/"[^"]*"|'[^']*'|\s+/g,s=>s.trim()).replaceAll("'",'"');
  const task=(note,check,suffix)=>({note,cases:[{label:"本课样例",suffix}],check});
  const result=(note,accept,why,suffix)=>task(note,r=>accept(r)?"":why,suffix);
  const checks={
   "S1-U01":result("第一行输出学习目标，第二行只输出总分钟数。",r=>/^[^\n]+\n\s*210\s*$/.test(r.stdout.trim()),"先检查有没有分两行。第二行应由天数乘每天分钟数，注意引号里的算式不会计算。"),
-  "S1-U03":result("保留 AI AI，最后一行只打印计数。",r=>tokens(r).at(-1)==="2","每个 A 都应命中，I 和空格都不应命中。查一下你判断的是不是所有非空格字符。"),
+  "S1-U03":result("保留 text = \"AI AI\"，最后一行只打印计数。",r=>tokens(r).at(-1)==="2","每个 A 都应命中，I 和空格都不应命中。查一下你判断的是不是所有非空格字符。"),
   "S1-U04":result("保留 words。依次打印逆序的最后两个词和未改变的原列表。",r=>compact(r)==='["Python","AI"]["Python","AI","Python"]',"先在纸上圈出末尾两项，再反向读。原列表仍需单独打印。",'assert words == ["Python","AI","Python"], "原列表变了。检查是否在原对象上做了删除或排序。"'),
   "S1-U05":result("保留原输入，打印过滤后的词频字典。",r=>compact(r)==='{"python":2}',"先小写化，检查 ai 是否在累加之前就被跳过。python 有重复，不能先去重。"),
-  "S1-U08":result("保留 a 和 b，对 b 的第一行追加 9。先打印 a，再打印 b。",r=>compact(r)==="[[1],[2]][[1,9],[2]]","核对打印顺序和 9 所在的位置。",'assert a == [[1],[2]], "修改 b 影响了 a。外层虽可能独立，里面的列表仍可能共享。"\nassert all(x is not y for x,y in zip(a,b)), "检查第二行是否仍然共享。"'),
+  "S1-U08":result("保留 a 和 b，对 b 的第一行追加 9。先打印 a，再打印 b。",r=>compact(r)==="[[1],[2]][[1,9],[2]]","核对打印顺序和 9 所在的位置。",'assert a == [[1],[2]], "修改 b 影响了 a。外层虽可能独立，里面的列表仍可能共享。"\nassert b == [[1,9],[2]] and all(x is not y for x,y in zip(a,b)), "检查第二行是否仍然共享。"'),
   "S2-U01":task("检查器会创建两个 Document，改名后核对标题、正文和词数。",()=>"",`_one=Document("甲","one two")
 _two=Document("乙","three")
 assert hasattr(_one,"rename"), "请把 rename 定义在类内，和 words 同级。"
@@ -28,8 +28,8 @@ assert _one.text=="one two" and _one.words()==2 and _two.words()==1, "改名不�
   "S3-M04":result("依次打印精确率和召回率，保留至少三位小数。",r=>numbers(r).join(",")==="0.75,0.375","漏报进入召回率的分母，检查是否误改了精确率的分母。"),
   "S3-U03":result("只打印梯度或损失与梯度，再输出更新后的权重。保留 x=2、初值 1、学习率 0.05。",r=>["-8,1.4","4,-8,1.4"].includes(numbers(r).join()),"先把目标换为 4。梯度要乘输入 x，更新时减去学习率乘梯度。负梯度会让权重增大。"),
   "S3-U05":result("先打印类别 0 的损失，再打印类别 2 的损失，至少保留三位小数。",r=>numbers(r).length===2&&numbers(r).every((v,i)=>Math.abs(v-(.407606+2*i))<.00051),"分数不变时概率不变。新标签对应概率较小，负对数应更大。"),
-  "S4-U01":result("沿用 input 和 target 两个输出标签，分别打印两个列表。",r=>compact(r)==="input[5,2,3,4]target[2,3,4,6]","输入从第一个词元开始，目标从第二个开始。检查两边长度是否相等。"),
-  "S4-U02":task("保留 fold(values)，另用负数和零测试状态递推。",()=>"", 'assert fold([1,2,3])==fold([3,2,1])==6, "系数变为 1 后，早期输入不应衰减。"\nassert fold([0,-2,3])==1, "换一组数后失败。每次调用都应从初始状态开始。"'),
+  "S4-U01":result("沿用 input 和 target 两个输出标签，分别打印两个列表。",r=>compact(r).replace(/(input|target)[:：]/g,"$1")==="input[5,2,3,4]target[2,3,4,6]","输入从第一个词元开始，目标从第二个开始。检查两边长度是否相等。"),
+  "S4-U02":task("保留 fold(values)，另用负数和零测试状态递推。",()=>"", 'assert fold([1,2,3])==fold([3,2,1])==6, "系数变为 1 后，早期输入不应衰减。"\nassert fold([0,-2,3])==1 and fold([])==0 and fold([1,0,2,-4])==-1, "换一组数后失败。每次调用都应从初始状态开始。"'),
   "S4-U04":task("保留 tokens、heads、merged，检查每个头和合回后的内容。",()=>"", 'assert len(tokens)==3 and all(len(t)==6 for t in tokens), "检查词元数与每个词的宽度。"\nassert len(heads)==3 and all(heads[h]==[row[2*h:2*h+2] for row in tokens] for h in range(3)), "每个头要保留三个词元，按列切分特征。"\nassert merged==tokens, "合回时按同一词元依次取三个头的分量。"'),
   "S5-U04":result("每行只输出判定，按题目顺序使用合法标签、标签无效、JSON无效。",r=>tokens(r).join()==="合法标签,标签无效,JSON无效,标签无效,标签无效,标签无效","先区分语法错误和字段错误。数组可以是合法 JSON，却没有对象的 label 字段。"),
   "S5-U06":task("保留 samples 和 rows。增加一条新编号的负面样本，错误编号列表写入 wrong.json，最后一行打印这个列表。",r=>{
@@ -53,11 +53,11 @@ assert _pred[_new]["prediction"]=="中性", "沿用原模拟器的默认预测�
 assert all(_pred[i]["correct"]==(_pred[i]["prediction"]==_gold[i]["label"]) for i in _gold), "按相同编号对齐后再判断对错。"
 if _Path("wrong.json").exists():
     assert _json.loads(_Path("wrong.json").read_text(encoding="utf-8"))==[_new], "保存的错误编号和新样本不一致。"`),
-  "S6-E01":result("沿用两条记录，按分数降序各输出名称和分数。",r=>tokens(r).join()==="python,0.8,attention,0.6","核对筛选下限与 ORDER BY 的方向。两个分数都超过 0.5。"),
+  "S6-E01":result("沿用两条记录，按分数降序各输出名称和分数。",r=>{const v=tokens(r);return v.length===4&&v[0]==="python"&&Number(v[1])===.8&&v[2]==="attention"&&Number(v[3])===.6},"核对筛选下限与 ORDER BY 的方向。两个分数都超过 0.5。"),
   "S6-E03":result("每行只打印实验名称和最高分。",r=>tokens(r).length===2&&tokens(r)[0]==="baseline"&&numbers(r)[1]===.8,"结果仍是平均值吗？核对 SELECT 中的聚合函数。"),
   "S6-E02":result("打印包含 counts 和 total 的字典。只检查网页计算，不代表本机接口已连通。",r=>{try{const x=JSON.parse(r.stdout.trim().replaceAll("'",'"'));return x.total===3&&x.counts.python===2&&x.counts.ai===1&&Object.keys(x.counts).length===2}catch{return false}},"词种数和词总数不同。保留 counts，核对 total 是否包含重复出现的词。"),
   "S7-E09":result("输出两列元组列表，先标题后作者，行序不限。",r=>['[("AI","Lin"),("JS","Lin")]','[("JS","Lin"),("AI","Lin")]'].includes(compact(r)),"两帖属于同一作者。四行意味着两表仍在任意配对；核对外键等于哪个主键。"),
-  "S7-E12":result("先保留七条数据，第二页每页三项，只打印本页列表。",r=>compact(r)==="[4,5,6]","第二页只跳过一整页。若只看到 7，试着写出你实际跳过的记录数。"),
+  "S7-E12":result("保留七条数据，每页三项。打印第二页，或依次打印第 2、3、4 页的列表。",r=>["[4,5,6]","[4,5,6][7][]"].includes(compact(r)),"第二页只跳过一整页。若只看到 7，试着写出你实际跳过的记录数。"),
   "S7-E13":result("保留两页测试数据，输出一个布尔值，True 表示无重叠。",r=>r.stdout.trim()==="False","两页长度相同也会重复。逐个核对两页中是否都出现了 5。"),
   "S7-E16":result("沿用 ABAC，输出从最久未用到最近使用的缓存列表。",r=>compact(r)==='["A","C"]',"第三次访问 A 时虽然命中，也要更新最近使用顺序。写出此时谁最旧。"),
   "S7-E17":result("保留原始编号和顺序，只打印正确条数。",r=>r.stdout.trim()==="2","两份数据的行序不同。对同一个编号查出两个标签后再比较。")
@@ -65,8 +65,8 @@ if _Path("wrong.json").exists():
  checks["S6-U04"]=task("在原题之外，可直接展开下方换数据测试。原题请按 q3、q4 顺序打印排查编号、命中 True、证据召回 1/2 或 0.5。",r=>{
   const s=r.stdout;
   if(!/\bq3\b/.test(s))return "别漏掉有证据但答错的 q3。";
-  if(!/q4[\s\S]*True/.test(s))return "q4 找到一段就算命中。请先输出 q4 和布尔值。";
-  return /q4[\s\S]*(?:1\s*\/\s*2|0\.5(?:0*)?)(?!\d)/.test(s)?"":"召回分母用需要的证据数，别用命中的题目数。";
+  if(!/\bq4\b[^\n]*\bTrue\b/.test(s))return "q4 找到一段就算命中。请先输出 q4 和布尔值。";
+  return /\bq4\b[\s\S]*?(?:^|[\s:：=])(?:1\s*\/\s*2|0\.50*)\s*$/.test(s)?"":"召回分母用需要的证据数，别用命中的题目数。";
  });
  checks["S2-U05"]=result("保留 x、w、b 和 dot。最后一行打印加入偏置后的输出。",r=>Number(tokens(r).at(-1))===34,"先让每对特征和权重相乘并求和，再把偏置加一次。",'assert b==2 and dot==32 and list(x)==[1,2,3] and list(w)==[4,5,6], "dot 只保留点积，偏置另加。"');
  const lines=r=>r.stdout.trim().split(/\r?\n/).map(s=>s.trim());
@@ -92,8 +92,8 @@ _Path("_words.json").write_text(_json.dumps([[w,len(w)] for w in _words]))`),
   "S2-U03":result("保存 results/summary.json，words 为非负整数，最后打印读回的词数。",r=>{
    try{const v=JSON.parse(r.files["results/summary.json"]).words;return Number.isInteger(v)&&v>=0&&last(r)===String(v)}catch{return false}
   },"先确认 results 子目录、文件名和 JSON 语法，再核对 words 与打印的数字。"),
-  "S2-U07":result("按词数降序输出三行，每行是标签和小数占比，至少保留三位小数。",r=>{
-   const v=tokens(r);return v.length===6&&["Python","Math","AI"].every((k,i)=>v[i*2]===k&&close(v[i*2+1],[12,10,8][i]/30))
+  "S2-U07":result("每行输出标签和小数占比，至少保留三位小数。按标签核对，行序不限。",r=>{
+   const a=lines(r).map(s=>s.split(/\s+/));return a.length===3&&Object.entries({Python:12,Math:10,AI:8}).every(([k,n])=>a.some(v=>v.length===2&&v[0]===k&&close(v[1],n/30)))
   },"分母是所有类别的总词数。排序时把标签与词数绑在一起。"),
   "S2-U08":task("保留 rows，至少有一篇 0 词文档。可换类别和词数，打印嵌套字典，每类用 count 和 words。",r=>{
    let actual;
@@ -120,7 +120,7 @@ _Path("_summary.json").write_text(_json.dumps(_summary))`),
   "S3-M05":result("保留 points、centers。输出四个中心编号，等距时选靠前的中心。",r=>compact(r)==="[0,0,1,1]","逐点比较距离，注意点 1 到两中心等距。",'assert list(centers)==[0,2] and list(points)==[0,1,9,10], "分组相同也可能没改中心，核对第二个中心。"'),
   "S3-U02":result("保留 batch、outputs，最后打印输出形状。",r=>/\b4\D+3\b/.test(last(r)),"两个维度分别来自行数和每行输出的长度。",`assert len(batch)==len(outputs)==4, "核对输入和输出的行数。"
 assert all(list(o)==[a,b,2*a+3*b] for (a,b),o in zip(batch,outputs)), "每个样本都要用原来的三列权重计算。"`),
-  "S3-U04":result("保留 xs、ys、w，最后依次输出权重和 x=4 的预测，保留三位小数。",r=>close(tokens(r).at(-2),3)&&close(last(r).split(/\s+/).at(-1),12),"先看权重能否收敛到目标斜率，再用新输入乘权重。",'assert len(xs)==len(ys)==3 and all(y==3*x for x,y in zip(xs,ys)) and abs(w-3)<0.001, "检查训练目标和更新后的权重。"'),
+  "S3-U04":result("保留 xs、ys、w，最后依次输出权重和 x=4 的预测，保留三位小数。",r=>{const v=r.stdout.replace(/x\s*=\s*4/g,"").match(/[-+]?\d*\.?\d+(?:e[-+]?\d+)?/gi)||[];return close(v.at(-2),3)&&close(v.at(-1),12)},"先看权重能否收敛到目标斜率，再用新输入乘权重。",'assert len(xs)==len(ys)==3 and all(y==3*x for x,y in zip(xs,ys)) and abs(w-3)<0.001, "检查训练目标和更新后的权重。"'),
   "S3-U07":task("保留 train、valid。最后一行按顺序打印轮次、训练损失、验证损失，用空格分隔。",r=>{
    const a=last(r).split(/\s+/);return a.length===3&&JSON.parse(r.files["_epoch.json"]).every((x,i)=>close(a[i],x))?"":"用验证损失最小的位置读取两条曲线。下标从 0 开始，轮次从 1 开始。"
   },`assert len(train)==len(valid)>0 and list(valid)!=[1.0,0.7,0.5,0.8], "换一组等长数据，改变验证曲线。"
@@ -141,8 +141,8 @@ _Path("_epoch.json").write_text(_json.dumps([_i+1,train[_i],valid[_i]]))`),
   },"两行要等宽、有效长度不同。ID 0 是有效词，只有填充位置对应掩码 0。"),
   "S5-U03":result("保留 softmax(scores,t)，打印两个温度的概率列表，保留四位小数。",r=>{
    try{return lines(r).length===2&&lines(r).every(s=>{const a=JSON.parse(s);return a.length===3&&a.every(x=>close(x,1/3))})}catch{return false}
-  },"同一正温度缩放三个相同分数，归一化后每项都应相同。",'assert softmax([1,2,3],0.5)[2]>softmax([1,2,3],2)[2], "换成不同分数时，降温应让最高项概率增大。"'),
-  "S5-E01":result("每行先打印秩，再打印参数量，可附占比。",r=>lines(r).length===3&&[4,8,16].every(k=>lines(r).some(s=>{const [a,b]=s.split(/\s+/).map(Number);return a===k&&b===2048*k})),"两块矩阵的参数量要相加。固定输入输出宽度时，秩翻倍，总数也翻倍。"),
+  },"同一正温度缩放三个相同分数，归一化后每项都应相同。",'assert all(len(p)==3 and all(abs(x-y)<0.0006 for x,y in zip(p,want)) for p,want in [(softmax([1,2,3],0.5),[.015876,.11731,.866813]),(softmax([1,2,3],2),[.186324,.307196,.50648])]), "换成不同分数时，先除以温度再归一化。检查概率之和与最大项。"'),
+  "S5-E01":result("每行先打印秩，再打印参数量，可附占比。",r=>lines(r).length===3&&[4,8,16].every(k=>lines(r).some(s=>{const [a,b]=(s.match(/-?\d+(?:\.\d+)?/g)||[]).map(Number);return a===k&&b===2048*k})),"两块矩阵的参数量要相加。固定输入输出宽度时，秩翻倍，总数也翻倍。"),
 
   "S6-U01":result("用 status = 429 检查限流分支。另手动试 200 与 400。",r=>last(r)==="稍后再试","先判断 200，再单独识别限流，不要让通用错误分支提前返回。",'assert status==429, "先切到限流样例。"'),
   "S6-U02":result("按相似度降序，每行打印标题和分数，至少两位小数。",r=>{const a=tokens(r);return a.length===4&&a[0]==="列表复制"&&Number(a[1])===1&&a[2]==="浅拷贝"&&Math.abs(Number(a[3])-0.97014)<.005},"先按归一化后的相似度排序，再截取两条。只算点积会低估第二项。"),
@@ -491,7 +491,7 @@ const browserExercises={
    const el=form.elements.namedItem(name);
    if(!el)return "表单缺少 name 为 "+name+" 的控件。";
    if(el.tagName==="SELECT")data[name]=el.options[0].value;
-   el.value=data[name];
+   el.value=data[name];el.dispatchEvent(new Event("input",{bubbles:true}));el.dispatchEvent(new Event("change",{bubbles:true}));
   }
   form.requestSubmit();
   const actual=JSON.parse(document.querySelector("output").textContent);
@@ -499,7 +499,7 @@ const browserExercises={
  }],
  "S7-E03":["保留 .bar、输入框和按钮，实际量取宽度与换行位置。",()=>{
   const bar=document.querySelector(".bar");
-  if(bar.clientWidth!==190)return "检查容器宽度，应为 190 px。";
+  if(Math.abs(parseFloat(getComputedStyle(bar).width)-190)>.5)return "检查容器宽度，应为 190 px。";
   if(bar.querySelector("button").getBoundingClientRect().top<bar.querySelector("input").getBoundingClientRect().bottom)return "按钮仍在第一行。核对 flex-wrap 与控件宽度。";
  }],
  "S7-E04":["用 output 显示 Python 分区的标题。",()=>{
@@ -508,11 +508,13 @@ const browserExercises={
  "S7-E05":["保留 #title、按钮和 #list。依次试空格和有效标题。",()=>{
   const box=document.querySelector("#title"),list=document.querySelector("#list"),button=document.querySelector("button");
   const before=list.innerHTML;
-  box.value="   ";button.click();
+  box.value="   ";box.dispatchEvent(new Event("input",{bubbles:true}));button.click();
   if(list.innerHTML!==before)return "空格提交后列表发生了变化。先排除空白，再新增行。";
-  box.value="测试帖子";button.click();
+  box.value="测试帖子";box.dispatchEvent(new Event("input",{bubbles:true}));button.click();
   if(!list.textContent.includes("测试帖子"))return "正常输入没有发布。核对提前返回的条件。";
   if(box.value)return "发布成功后输入框仍有内容。";
+  box.value="第二帖";box.dispatchEvent(new Event("input",{bubbles:true}));button.click();
+  if(!list.textContent.includes("第二帖")||!list.textContent.includes("测试帖子"))return "连续发两次，新增记录时需要保留第一帖。";
  }],
  "S7-E06":["保留原按钮与两个延时，比较两次返回后的显示。",async()=>{
   const out=document.querySelector("output"),wait=ms=>new Promise(done=>setTimeout(done,ms));
@@ -523,10 +525,10 @@ const browserExercises={
  }],
  "S7-E14":["在 output 显示数量和标题。测试无筛选、命中和空结果。",()=>{
   const input=document.querySelector("input"),out=document.querySelector("output");
-  for(const [q,expected] of [["",2],["切片",1],["不存在",0]]){
+  for(const [q,expected] of [["",2],["切片",1],["不存在",0],["检索",1],["",2]]){
    input.value=q;input.dispatchEvent(new Event("input",{bubbles:true}));
    const s=out.textContent;
-   if(Number(s.match(/\d+/)?.[0])!==expected||s.includes("切片")!==(expected>0)||s.includes("检索")!==(expected===2))return "搜索「"+(q||"空字符串")+"」时，数量和匹配标题应同步更新。";
+   if(Number(s.match(/\d+/)?.[0])!==expected||s.includes("切片")!=="切片".includes(q)||s.includes("检索")!=="检索".includes(q))return "搜索「"+(q||"空字符串")+"」时，数量和匹配标题应同步更新。";
   }
  }]
 };
@@ -552,4 +554,56 @@ function testPreview(code,probe){
   frame.srcdoc=previewDocument(code)+'<script>addEventListener("load",async()=>{await new Promise(requestAnimationFrame);let lessonResult;try{lessonResult=await ('+probe.toString()+')()||""}catch{lessonResult="无法读取页面结果。核对题目指定的元素和输出格式，先在预览中操作一次。"}parent.postMessage({lessonResult},"*")})<\/script>';
   document.body.append(frame);
  });
+}
+// Only replace the stated example data in an in-memory copy. Never edit the draft.
+const dataProbes={
+ "S7-E16":[["for","ABAC","ABCC",'["B","C"]',"连续命中同一页不能新增副本。检查追加前是否已移除旧位置。"]],
+ "S1-U03":[["text","AI AI","aA a!","3","小写 a 也要统计，标点不能计入。"]],
+ "S3-M03":[["for",[20,80,160],[99,100,101],"99 短文本 100 短文本 101 长文本","检查边界 99、100、101，100 本身属于短文本。"]],
+ "S6-U01":[["status",429,400,"检查请求","普通请求错误不能走限流分支。"],["status",429,200,"先理解列表，再使用切片。","保留成功响应的解析与输出。"]],
+ "S7-E07":[["data",{"title":"  "},{"title":"AI"},"创建","只拒绝空白标题，正常标题仍要创建。"]],
+ "S7-E12":[["page",2,3,"[7]","第三页只剩最后一项。"],["page",2,4,"[]","第四页起点已超过末尾。"]],
+ "S7-E13":[["b",[5,4,3],[4,3,2],"True","两页长度相同也可能没有交集。"],["b",[5,4,3],[6],"False","长度不同的两页也可能有重复编号。"]],
+ "S7-E15":[["codes",[200,201,404,422,502,503],[499,500,599,600,500],"3","500 和 599 都计入，600 不计入。"]],
+ "S7-E17":[["pred",{2:"Python",1:"AI"},{2:"AI",1:"AI"},"1","调换预测内容后，按同一编号比较每一个标签。"]]
+};
+function withProbe(code,[key,original,replacement]){
+ return `import ast as _ast
+_source = ${JSON.stringify(code)}
+_tree = _ast.parse(_source)
+_changed = False
+for _node in _tree.body:
+    if isinstance(_node, _ast.For):
+        _pairs = [("for", _node.iter)]
+    elif isinstance(_node, _ast.Assign) and len(_node.targets)==1:
+        _lhs, _rhs = _node.targets[0], _node.value
+        if isinstance(_lhs, (_ast.Tuple,_ast.List)) and isinstance(_rhs, (_ast.Tuple,_ast.List)):
+            _pairs = [(_t.id,_v) for _t,_v in zip(_lhs.elts,_rhs.elts) if isinstance(_t,_ast.Name)]
+        elif isinstance(_lhs,_ast.Name):
+            _pairs = [(_lhs.id, _rhs)]
+        else:
+            continue
+    else:
+        continue
+    for _name, _value in _pairs:
+        if _name != "${key}":
+            continue
+        try:
+            _literal = _ast.literal_eval(_value)
+        except (TypeError, ValueError):
+            continue
+        if _literal == ${JSON.stringify(original).replace(/"(\d+)":/g,"$1:")}:
+            _new = _ast.parse('${JSON.stringify(replacement).replace(/"(\d+)":/g,"$1:")}', mode="eval").body
+            class _Swap(_ast.NodeTransformer):
+                def visit(self, node):
+                    return _ast.copy_location(_new,node) if node is _value else super().visit(node)
+            _Swap().visit(_tree)
+            _changed = True
+            break
+    if _changed:
+        break
+if _changed:
+    exec(compile(_tree, "<换数据检查>", "exec"), {"__name__":"__main__","__file__":__file__})
+else:
+    print("__NO_FIXTURE__")`;
 }

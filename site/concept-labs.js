@@ -3,6 +3,54 @@ window.conceptLabs=(()=>{
  const experiments={};
  const block=(label,value)=>'<div class="viz-block"><small>'+label+'</small><strong>'+value+'</strong></div>';
  const tiles=(items,active)=>'<div class="viz-tiles">'+items.map((v,i)=>'<span class="'+(active(i)?'lit':'')+'">'+v+'</span>').join('')+'</div>';
+ experiments["S1-U07"]={
+  title:"相同的函数，换一个实参",
+  question:"把 AI Python AI 交给 count_words。省略 ignore 和指定它，循环实际收到了什么？",
+  controls:'<label>调用方式 <select><option>count_words(text)</option><option>count_words(text, ignore="ai")</option><option>count_words(text, "python")</option></select></label>',
+  wire(root,out){
+   const select=root.querySelector("select");
+   select.onchange=()=>{
+    const ignore=[null,"ai","python"][select.selectedIndex],counts={};
+    const words=["ai","python","ai"];
+    for(const w of words)if(w!==ignore)counts[w]=(counts[w]||0)+1;
+    out.innerHTML=block("进入函数时，形参绑定为","ignore = "+(ignore?'"'+ignore+'"':"None"))+
+     tiles(words.map(w=>w+(w===ignore?" 跳过":" +1")),i=>words[i]!==ignore)+
+     block("return 交给调用者的字典",JSON.stringify(counts))+"<p>第二个参数可以按名字或位置传入。未提供时才使用默认值。把忽略词换成 python，观察两个 ai 是否还会累加。</p>";
+   };select.onchange();
+  }
+ };
+ experiments["S1-U09"]={
+  title:"文件里保存的是文字，读回后呢？",
+  question:"从空文件和空字典读回的结果一样吗？切换文件内容，观察在哪一步停止。",
+  controls:'<label>counts.json 内容 <select><option>正常词频</option><option>空字典 {}</option><option>空文件</option><option>误用 Python 单引号</option></select></label>',
+  wire(root,out){
+   const select=root.querySelector("select");
+   select.onchange=()=>{
+    const raw=['{"ai": 2}','{}','',"{'ai': 2}"][select.selectedIndex];
+    let value;
+    try{value=JSON.parse(raw)}catch{}
+    out.innerHTML=block("① read_text 得到 str",raw?"'"+raw+"'":"'' · 空字符串，长度 0")+
+     (value?block("② json.loads 得到 dict",JSON.stringify(value))+block("③ 和原字典 {'ai': 2} 比较",value.ai===2?"True":"False · 文件合法，但少了数据"):
+     block("② json.loads 无法解析",raw?"键需要双引号":"空文件没有 JSON 值"))+
+     "<p>第一行的外层引号标出字符串边界，不属于文件内容。解析后才是能按键取值的字典。</p>";
+   };select.onchange();
+  }
+ };
+ experiments["S4-U05"]={
+  title:"分支归零，主路还剩什么？",
+  question:"只看一个词元的三个特征。对照归一化之前和之后，判断哪一步会丢失共同的平移量。",
+  controls:'<label>分支 F(x) <select><option>[0.5, 0, −0.5]</option><option>[0, 0, 0]</option><option>[5, 5, 5]</option><option>[2, 1, 0]</option></select></label>',
+  wire(root,out){
+   const select=root.querySelector("select");
+   select.onchange=()=>{
+    const branch=[[.5,0,-.5],[0,0,0],[5,5,5],[2,1,0]][select.selectedIndex];
+    const y=branch.map((v,i)=>i+1+v),mean=y.reduce((a,b)=>a+b)/3,variance=y.reduce((s,v)=>s+(v-mean)**2,0)/3;
+    out.innerHTML=block("① [1, 2, 3] + F(x)",y.join("　"))+
+     block("② 均值 "+mean+" · 方差 "+variance.toFixed(3),y.map(v=>((v-mean)/Math.sqrt(variance+1e-5)).toFixed(3)).join("　"))+
+     "<p>第二行是每项减均值，再除以 √(方差 + 0.00001)，省略可学习的缩放和平移。"+(variance===0?"三项相同，分子全为 0。小常数让分母不为零。":"在全零和全 5 之间切换。每项和均值一起移动，相减后差值不变。")+"</p>";
+   };select.onchange();
+  }
+ };
  const play='<div class="viz-actions"><button data-step="-1">上一步</button><button data-step="1">下一步</button><button data-step="0">重置</button></div>';
  function sequence(id,title,question,options,length,draw){
   experiments[id]={title,question,controls:options+play,wire(root,out){
@@ -96,8 +144,8 @@ window.conceptLabs=(()=>{
    prev.onclick=()=>{page--;update()};next.onclick=()=>{page++;update()};root.onchange=()=>{page=1;update()};update();
   }
  };
- sequence("S7-E16","两格缓存，第三次访问为何关键？","按 A、B、A、C 依次访问。试着关闭命中更新，观察哪一次淘汰变了。",'<label><input type="checkbox" checked> 命中时移到最近端</label>',4,(n,root)=>{
-  const pages=[..."ABAC"],arr=[],logs=[];
+ sequence("S7-E16","两格缓存，第三次访问为何关键？","先关闭命中更新，观察 ABAC 淘汰谁。再切到 ABCC，预测连续访问 C 会不会占两个位置。",'<label><input type="checkbox" checked> 命中时移到最近端</label><label>访问顺序 <select><option>ABAC</option><option>ABCC</option></select></label>',4,(n,root)=>{
+  const pages=[...root.querySelector("select").value],arr=[],logs=[];
   for(const page of pages.slice(0,n)){
    const hit=arr.includes(page);
    if(hit&&root.querySelector("input").checked)arr.splice(arr.indexOf(page),1);
@@ -189,6 +237,7 @@ window.conceptLabs=(()=>{
 
 // Compare one changed condition while keeping the lesson's original overview.
 const contrasts={
+ "S4-U02":["从 h = 0 开始，依次读 1、2、3。每步算 h = 系数 × 旧 h + 当前数。倒过来读会怎样？","把系数从 0.5 调到 1",["正序 1 → 2.5 → 4.25","逆序 3 → 3.5 → 2.75","从 0 出发，越早进入的数被减半的次数越多。最后输入的数一次也没有减半。"],["正序 1 → 3 → 6","逆序 3 → 5 → 6","两条路径中途不同，最后却都是求和。这里只简化了网页里的线性递推，带非线性函数的网络未必如此。"]],
  "S1-U01":["哪一行真的运行了？","注释第二行",["print(2 + 3)","Hello, Python → 5","两次 print 分别产生一行。"],["# print(2 + 3)","Hello, Python","井号后面的内容被跳过。改回去再运行，第二行才会出现。"]],
  "S1-U02":["读到的 30 和 55 能直接相加吗？","分别用 int 转换",['"30" + "55"','"3055"','input 返回字符串，两个字符串相加会首尾相接。'],["30 + 55","85 → 1.42 小时","先分别转为整数，再相加并除以 60。只在显示时保留两位小数。"]],
  "S1-U10":["同一个文件，为什么输出不同？","直接运行 textstats.py",["import textstats","顶层定义 → 跳过入口","首次导入时 __name__ 是模块名。函数已定义，但入口保护下的示例不会执行。"],["python textstats.py","顶层定义 → 运行入口","此时 __name__ 是 '__main__'。把示例调用放进对应的 if 块，导入时才不会多打印。"]],
@@ -227,7 +276,7 @@ function contrastPanel(id){
  return '<div class="compare-lab"><label>'+label+control+'</label><div aria-live="polite"></div></div>';
 }
 function wireContrast(id){
- const box=document.querySelector("#lesson-visual .compare-lab");
+ const box=document.querySelector("#lesson-notes .compare-lab");
  if(!box)return;
  const field=box.querySelector("input,select"),out=box.querySelector("div");
  const update=()=>{
