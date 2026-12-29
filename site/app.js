@@ -80,6 +80,7 @@ function flow(labels,caption){
  return '<figure class="figure lesson-flow"><ol>'+labels.map(label=>'<li>'+esc(label)+'</li>').join("")+'</ol><figcaption>'+esc(caption)+'</figcaption></figure>';
 }
 function diagram(l){
+ const lab=window.conceptLabs.render(l.id);if(lab)return lab;
  if(l.flow)return flow(l.flow,l.goal);
  const custom=window.StudyDemos?.render(l);if(custom)return custom;
  if(l.id==="S1-U04")return '<figure class="figure"><div class="slider-row"><label>起点 <input id="slice-start" type="number" min="-5" max="5" value="1"></label><label>终点 <input id="slice-stop" type="number" min="-5" max="6" value="4"></label></div><div id="slice-view"></div><figcaption>改变边界，看 numbers[start:stop] 选中哪些位置；步长固定为 1，终点不包含。</figcaption></figure>';
@@ -133,6 +134,7 @@ function diagram(l){
  const f=byId[l.id]||defaults[l.stage];return flow(f[0],f[1]);
 }
 function wireDiagram(){
+ window.conceptLabs.wire(current.id);
  window.StudyDemos?.wire();
  if($("slice-start")){const update=()=>{let a=+$("slice-start").value,b=+$("slice-stop").value,norm=n=>Math.min(5,Math.max(0,n<0?5+n:n)),s=norm(a),e=norm(b);$("slice-view").innerHTML='<svg viewBox="0 0 650 100" role="img" aria-label="切片选中位置">'+[10,20,30,40,50].map((n,i)=>'<rect x="'+(i*128+2)+'" y="15" width="115" height="48" rx="4" fill="'+(i>=s&&i<e?"#bad5b8":"#eef2eb")+'"/><text x="'+(i*128+59)+'" y="45" text-anchor="middle">'+n+'</text><text x="'+(i*128+59)+'" y="88" text-anchor="middle" fill="#7b8e80" font-size="12">索引 '+i+'</text>').join("")+"</svg>"};$("slice-start").oninput=update;$("slice-stop").oninput=update;update();}
  if($("score")){const update=()=>{let v=+$("score").value,m=Math.max(v,1),raw=[v,1,0].map(n=>Math.exp(n-m)),sum=raw.reduce((a,b)=>a+b);$("score-value").textContent=v;$("attention-view").innerHTML='<svg viewBox="0 0 650 130" role="img" aria-label="注意力权重">'+raw.map((n,i)=>{let p=n/sum;return '<text x="0" y="'+(25+i*42)+'" font-size="13">位置 '+i+'</text><rect x="65" y="'+(8+i*42)+'" width="'+(p*475)+'" height="26" rx="3" fill="#82b098"/><text x="'+(75+p*475)+'" y="'+(25+i*42)+'" font-size="12">'+p.toFixed(3)+'</text>'}).join("")+"</svg>"};$("score").oninput=update;update();}
@@ -225,7 +227,8 @@ function readingBody(lesson){
  const frontend=lesson.id==="S7-E08"
   ? '<iframe loading="lazy" title="交互实验：词频请求与响应" src="./count.html" style="width:100%;height:500px;border:0;border-radius:10px"></iframe>'
   : "";
- const visual='<div id="lesson-visual" tabindex="-1">'+explanation+diagram(lesson)+frontend+'</div>';
+ const visual='<div id="lesson-visual" tabindex="-1">'+diagram(lesson)+frontend+explanation+
+  (window.transferTasks[lesson.id]?'<button type="button" data-lesson-jump="lab">去练习区，用新数据验证</button>':'')+'</div>';
  const content=html.slice(0,next)+visual+html.slice(next);
  const review=practiceChecks[lesson.id]?.reviewHeading;
  const reviewAnchor=topicHeading(content,headings.indexOf(review)+1);
@@ -432,6 +435,7 @@ function showMap(){
 let lessonView=0;
 let runVisible=false;
 const practiceChecks={
+ ...window.exerciseFeedback,
  "S1-U02":{
   hideInputPrompts:true,
   reviewHeading:"输入先得到字符串",
@@ -547,6 +551,7 @@ function setRunBusy(running){
  busy=running;
  $("run").disabled=running;
  $("check-practice").disabled=running;
+ $("check-transfer").disabled=running;
 }
 function clearPracticeResult(){
  $("practice-results").textContent="";
@@ -561,8 +566,8 @@ function labDraftChanged(){
  $("output").textContent="运行新草稿后，结果会显示在这里。";
  files(current?.files||{});
 }
-async function checkPractice(){
- const lesson=current,spec=practiceChecks[lesson?.id];
+async function checkPractice(transfer=false){
+ const lesson=current,spec=transfer?window.transferTasks[lesson.id]:practiceChecks[lesson?.id];
  if(busy||!spec)return;
  const view=lessonView,code=$("code").value,stdin=$("stdin").value;
  const sameDraft=()=>lessonView===view&&$("code").value===code&&$("stdin").value===stdin;
@@ -585,7 +590,8 @@ async function checkPractice(){
    messages.push(example.label+" · "+(issue||"通过"));
    if(issue&&result.stdout)messages.push("实际输出："+result.stdout.trim());
   }
-  report.textContent=passed+" / "+spec.cases.length+" 组通过\n"+messages.join("\n");
+  report.textContent=(transfer?"换数据":"原题")+" · "+passed+" / "+spec.cases.length+" 组通过\n"+messages.join("\n");
+  if(passed===spec.cases.length)report.textContent+=transfer?"\n再自己构造一组容易出错的输入，解释预期。":"\n本次只核对指定样例。"+(window.transferTasks[lesson.id]?"展开下方「换数据」继续验证。":"试着解释上一步为什么有效。");
   $("practice-review").hidden=passed===spec.cases.length;
  }catch(error){
   if(sameDraft())report.textContent=error.timeout?"检查超时。先用「运行 Python」定位卡住的位置。":"检查无法完成："+error.message+"。若浏览器无法加载 Python，可把当前代码复制到本机运行，再按本课检查说明核对输出。";
@@ -596,8 +602,10 @@ $("task").insertAdjacentHTML("afterend",
  '<button type="button" id="check-practice">检查我的改动</button>'+
  '<p id="practice-results" role="status" style="white-space:pre-wrap"></p>'+
  '<button type="button" id="practice-review" hidden>回看相关讲解</button>'+
+ '<details id="transfer-task" hidden><summary>换数据 · 独立验证</summary><p id="transfer-note"></p><button id="check-transfer" type="button">检查新数据</button></details>'+
  '<details id="practice-reference" hidden><summary>查看广播加练参考</summary><pre></pre></details></div>');
-$("check-practice").onclick=checkPractice;
+$("check-practice").onclick=()=>checkPractice();
+$("check-transfer").onclick=()=>checkPractice(true);
 $("practice-review").onclick=()=>{
  const spec=practiceChecks[current?.id],study=window.LessonStudy?.[current?.id];
  const lessonHeading=current?.visualAfter||study?.after||demoHeadings[current?.id];
@@ -655,6 +663,17 @@ function show(id){
  current=found;samples=[];document.body.dataset.stage=current.stage;
  const practiceCheck=practiceChecks[current.id];
  $("practice-check").hidden=!practiceCheck;
+ const transfer=window.transferTasks[current.id];
+ $("transfer-task").hidden=!transfer;
+ $("transfer-note").textContent=transfer?.note||"";
+ const [prior,question]=window.lessonClues[current.id];
+ $("first-hint").textContent=question;
+ const back=course.find(l=>l.id===prior);
+ $("prior-link").hidden=!back;
+ if(back){
+  $("prior-link").href="#"+back.id;
+  $("prior-link").textContent="回看 "+back.id+" · "+back.title;
+ }
  $("practice-check-note").textContent=practiceCheck?.note||"";
  $("check-practice").textContent=practiceCheck?.buttonLabel||"检查我的改动";
  $("practice-reference").hidden=!practiceCheck?.reference;

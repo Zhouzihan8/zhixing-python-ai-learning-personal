@@ -49,6 +49,11 @@ window.StudyDemos = (() => {
     out.innerHTML='<div class="array-demo"><table><caption>原数组 a</caption><thead><tr><th>列 0</th><th>列 1</th></tr></thead><tbody>'+
       rows.map(([a,b])=>'<tr><td>'+a+'</td><td>'+b+'</td></tr>').join("")+'</tbody></table><div>取出后 · shape = '+(nested?'(3, 1)':'(3,)')+
       '<br><code>'+JSON.stringify(nested?column.map(n=>[n]):column)+'</code><p>'+(copy?'已复制，改动不会写回。':'共享数据，改动会写回。')+'</p></div></div>';
+    const cells=[80,copy?90:score,70,85,95,88];
+    out.insertAdjacentHTML('beforeend','<div class="memory-map"><small>原数组 · 按行连续存放的六个位置</small><div class="memory-strip">'+
+      cells.map((n,i)=>'<span class="'+(i%2?'source':'')+'"><small>'+i+'</small>'+n+'</span>').join('')+
+      '</div><p>'+(copy?'复制到独立的三个位置':'视图仍指向原位置 1、3、5')+'</p><div class="memory-strip target">'+
+      column.map((n,i)=>'<span><small>'+(copy?'副本 '+i:'原位 '+(2*i+1))+'</small>'+n+'</span>').join('')+'</div></div>');
    };
    for(const id of ["column-kind","column-copy","column-change"])el(id).onchange=update;
    update();
@@ -318,7 +323,11 @@ window.StudyDemos = (() => {
     if(c!==3&&c!==1){out.innerHTML="<p>不兼容：[2,3] 与 [2,2] 的最后一维 3 和 2 不相等，也都不是 1，不能相加。</p>";return}
     const a=[[1,2,3],[4,5,6]],b=Array.from({length:r},(_,i)=>Array.from({length:c},(_,j)=>(i*c+j+1)*10));
     const result=a.map((row,i)=>row.map((v,j)=>v+b[r===1?0:i][c===1?0:j]));
-    out.innerHTML="<pre>A = "+JSON.stringify(a)+"\nB = "+JSON.stringify(b)+"\n结果 = "+JSON.stringify(result)+"\n结果形状：[2,3]</pre>"};
+    out.innerHTML='<div class="bias-matrix">'+result.flatMap((row,i)=>row.map((v,j)=>{
+     const bi=r===1?0:i,bj=c===1?0:j;
+     return '<div><small>取 B['+bi+','+bj+']</small>'+a[i][j]+' + <b class="bias-'+(bi+bj)+'">'+b[bi][bj]+'</b><strong>= '+v+'</strong></div>';
+    })).join('')+'</div><p>结果形状 [2, 3]。相同颜色和下标指向同一个偏置。'+(r===1?'向下看，每一列共用一个数。':'横着看，每一行共用一个数。')+'</p>';
+   };
    el("broadcast-shape").onchange=update;update();
   }
   if(el("gradient-w")){
@@ -338,7 +347,8 @@ window.StudyDemos = (() => {
       (valid[i]===-Infinity?"屏蔽":num(valid[i]))+'</td><td>'+num(weight)+'</td><td>['+
       contribution.join(", ")+']</td></tr>';
     }).join("");
-    out.innerHTML='<div class="demo-table-scroll"><table class="metric-table"><thead><tr>'+
+    const heat=p.map((weight,i)=>'<div class="'+(valid[i]===-Infinity?'blocked':'')+'"><small>键 '+i+'</small><strong>'+(valid[i]===-Infinity?'屏蔽':num(weight))+'</strong><div class="weight-track"><span style="width:'+weight*100+'%"></span></div></div>').join('');
+    out.innerHTML='<p>位置 '+q+' 分给各个键的权重</p><div class="bias-matrix">'+heat+'</div><div class="demo-table-scroll"><table class="metric-table"><thead><tr>'+
      '<th>位置</th><th>缩放分数</th><th>掩码后</th><th>权重</th><th>对输出的贡献</th>'+
      '</tr></thead><tbody>'+rows+'</tbody></table></div>'+
      '<p>各位置贡献相加 → <strong>['+result.map(num).join(", ")+']</strong></p>'};

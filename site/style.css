@@ -177,3 +177,68 @@ body[data-stage] .prose h2,body[data-stage] .prose h3{color:var(--stage-ink)}
  .lesson-flow li+li::before{content:"↓";left:calc(50% - 11px);top:-20px;line-height:20px}
  .lesson-flow ol li{padding:6px 8px}
 }
+/* Worked examples follow the explanation, with controls above the changing state. */
+#lesson-visual .teaching-demo{padding:19px 20px;margin:22px 0;border:1px solid var(--line);border-radius:12px;background:#fafbf8;min-width:0}
+#lesson-visual .teaching-demo h3{font-size:18px;line-height:1.5;margin:0 0 12px;padding:0;border:0}
+#lesson-visual .teaching-demo :is(label,p,figcaption){font-size:14px;line-height:1.8}
+#lesson-visual .teaching-demo label{display:inline-flex;align-items:center;flex-wrap:wrap;gap:6px;margin:4px 10px 4px 0}
+.teaching-demo :is(input,select,button):focus-visible,.task summary:focus-visible{outline:2px solid var(--stage-ink);outline-offset:3px}
+.teaching-demo input{accent-color:var(--stage-ink)}
+.viz-actions,.viz-tiles,.viz-pair,.memory-strip{display:flex;gap:7px}
+.viz-actions{flex-wrap:wrap;margin:12px 0}
+.viz-actions button{border:1px solid var(--line);padding:8px 13px;border-radius:6px;background:white;color:var(--stage-ink);font-weight:600}
+.viz-actions button:disabled{opacity:.5;cursor:default}
+.viz-actions button:enabled:hover{background:var(--stage-soft)}
+.viz-output,.memory-map{margin-top:16px;padding-top:14px;border-top:1px solid var(--line);overflow-wrap:anywhere}
+.viz-block{border-left:3px solid var(--stage-ink);padding:9px 13px;margin:12px 0;background:var(--stage-soft)}
+.viz-block strong,.viz-block small,.memory-strip small,.bias-matrix :is(small,strong){display:block}
+.viz-tiles span,.memory-strip span,.bias-matrix>div{flex:1;min-width:0;text-align:center;background:white;border:1px solid var(--line);padding:9px 1px;border-radius:5px;line-height:1.6;font-variant-numeric:tabular-nums}
+.viz-tiles .lit,.viz-log .lit,.memory-strip .source,.memory-strip.target span{background:var(--stage-soft);color:var(--stage-ink);border-color:currentColor;font-weight:700}
+.viz-log{font:14px/2 Consolas,"Microsoft YaHei",sans-serif}
+.viz-pair{justify-content:space-between}
+#lesson-visual .concept-lab svg{min-width:0;overflow:visible}
+#lesson-visual .concept-lab:has(svg) figcaption::after{content:none}
+.concept-lab svg path{stroke:#c8d0cd;stroke-width:2;fill:none}
+.concept-lab svg path.lit{stroke:#15765d;stroke-width:3}
+.concept-lab svg path.miss{stroke:#b65422;stroke-dasharray:5 4}
+.pair-chart{max-width:400px;margin:auto;font-size:14px;fill:var(--ink)}
+.viz-pair{max-width:400px;margin:auto}
+.viz-tree{max-width:320px;margin:auto;text-align:center}
+.bias-matrix{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:12px 0}
+.bias-matrix small,.memory-strip small{font-size:12px;color:var(--muted)}
+.bias-0{color:#146750}.bias-1{color:#325397}.bias-2{color:#96452a}
+.weight-track{height:6px;background:#ebedea;margin:7px 6px 0}
+.weight-track span{display:block;height:100%;background:var(--stage-ink)}
+.bias-matrix .blocked{background:#eeefed;color:#606762}
+.lab-clues,#transfer-task{padding:8px 0;margin:8px 0;border-block:1px solid var(--line)}
+.lab-clues details{margin-top:10px}
+.lab-clues summary,#transfer-task summary{padding:6px 0;font-weight:600}
+#prior-link{font-size:13px;text-underline-offset:3px}
+#practice-results:not(:empty){padding:10px 12px;border-left:3px solid var(--stage-ink);line-height:1.8;overflow-wrap:anywhere}
+@media(max-width:650px){
+ #lesson-visual .teaching-demo{padding:14px 11px}
+ .memory-strip,.viz-tiles{gap:3px}
+ .bias-matrix{font-size:14px;gap:4px}
+ .bias-matrix small{font-size:11px}
+ .viz-actions button{min-height:42px}
+}
+@media(prefers-reduced-motion:no-preference){.viz-tiles span{transition:background .15s}}
+.viz-bar{display:grid;grid-template-columns:62px minmax(0,1fr) 28px;align-items:center;gap:6px;margin:9px 0;font-size:14px}
+.viz-bar .weight-track{height:16px;margin:0}
+.rank-pair{display:flex;justify-content:center;gap:14px;align-items:center}
+.rank-pair>div{width:84px;height:84px;background:#eceeea}
+.rank-pair span{display:block;min-width:2px;min-height:2px;background:var(--stage-ink);height:100%}
+.post-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;margin:14px 0}
+.post-grid button{display:block;min-width:0;white-space:normal;background:white;color:var(--ink);border:1px solid var(--line);border-radius:5px;line-height:1.65;font-size:14px;padding:6px 1px}
+.post-grid small{display:block;font-size:11px}
+.post-grid button[aria-pressed=true]{background:var(--stage-soft);border-color:var(--stage-ink)}
+#demo-result{min-width:0;max-width:100%;overflow-x:auto}
+@media(max-width:650px){
+ #demo-result .metric-table{width:100%;min-width:0;table-layout:fixed;font-size:12px}
+ #demo-result .metric-table :is(th,td){padding:6px 3px;white-space:normal;overflow-wrap:anywhere}
+ #demo-result:has(.weight-track) .metric-table :is(th,td):last-child{width:27%}
+ .post-grid button{font-size:12px}
+}
+@media(prefers-reduced-motion:no-preference){.weight-track span,.rank-pair span{transition:width .2s,height .2s}}
+#lesson-notes :is(p,li){overflow-wrap:anywhere}
+@media(max-width:650px){#lesson-visual:has(#join-kind) .metric-table th{padding-inline:1px;font-size:11px}}

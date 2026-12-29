@@ -1,0 +1,188 @@
+// The lesson owns one experiment at a time. Its state is discarded on navigation.
+window.conceptLabs=(()=>{
+ const experiments={};
+ const block=(label,value)=>'<div class="viz-block"><small>'+label+'</small><strong>'+value+'</strong></div>';
+ const tiles=(items,active)=>'<div class="viz-tiles">'+items.map((v,i)=>'<span class="'+(active(i)?'lit':'')+'">'+v+'</span>').join('')+'</div>';
+ const play='<div class="viz-actions"><button data-step="-1">上一步</button><button data-step="1">下一步</button><button data-step="0">重置</button></div>';
+ function sequence(id,title,question,options,length,draw){
+  experiments[id]={title,question,controls:options+play,wire(root,out){
+   let index=0;
+   const update=()=>{
+    for(const b of root.querySelectorAll("[data-step]"))b.disabled=(b.dataset.step==="1"?index===length:index===0);
+    out.innerHTML=draw(index,root);
+   };
+   for(const b of root.querySelectorAll("[data-step]"))b.onclick=()=>{index=b.dataset.step==="0"?0:index+Number(b.dataset.step);update()};
+   root.onchange=update;update();
+  }};
+ }
+ sequence("S1-U03","跟着字符走一遍循环","读到 b 时，变量还记得上一次的值吗？走完三步，再试一下把清零放进循环。",'<label><input type="checkbox"> 每轮先清零</label>',3,(n,root)=>{
+  const reset=root.querySelector("input").checked;
+  let count=0;
+  const log=[..."aba"].slice(0,n).map((ch,i)=>{
+   const old=count;if(reset)count=0;
+   if(ch==="a")count++;
+   return '<div>第 '+(i+1)+' 轮 · '+ch+'　'+old+(reset?' → 0':'')+(ch==="a"?' → 加 1':' → 跳过')+' → <b>'+count+'</b></div>';
+  });
+  return tiles(['a','b','a'],i=>i===n-1)+block('已读 '+n+' / 3','count = '+count)+'<div class="viz-log">'+(log.join("")||'开始时只初始化一次。')+'</div>';
+ });
+ experiments["S3-M03"]={
+  title:"卡在阈值上的样本会走哪边？",question:"先把长度停在 100，只改变比较符号。再移动一格，观察两条规则何时重新一致。",
+  controls:'<label>长度 <input type="range" min="97" max="103" value="100"></label><label>左分支 <select><option>≤</option><option>＜</option></select> 100</label>',
+  wire(root,out){
+   const update=()=>{
+    const n=+root.querySelector("input").value,op=root.querySelector("select").value;
+    const left=op==="≤"?n<=100:n<100;
+    out.innerHTML='<div class="viz-tree"><b>'+n+' '+op+' 100 ？</b><svg viewBox="0 0 240 42" aria-hidden="true"><path class="'+(left?'lit':'')+'" d="M120 0L60 40"/><path class="'+(!left?'lit':'')+'" d="M120 0L180 40"/></svg>'+tiles(['是 · 左叶','否 · 右叶'],i=>i===Number(!left))+'</div>'+block("仅比较这三个输入",[99,100,101].map(x=>x+' → '+((op==="≤"?x<=100:x<100)?'左':'右')).join('　'));
+   };root.oninput=update;update();
+  }
+ };
+ experiments["S5-U06"]={
+  title:"返回顺序乱了，究竟错了几条？",question:"让 c 比 b 先回来。分别按行和按编号核对，再试一次漏答。这里是三条模拟记录，不调用模型。",
+  controls:'<label>返回情况 <select><option>正常</option><option selected>c 先返回</option><option>b 漏答</option><option>c 错判</option></select></label><label><input type="checkbox" checked> 按编号配对</label>',
+  wire(root,out){
+   const update=()=>{
+    const k=root.querySelector("select").selectedIndex,byId=root.querySelector("input").checked;
+    const gold=[["a","正面"],["b","负面"],["c","中性"]];
+    const rows=[[...gold],[gold[0],gold[2],gold[1]],[gold[0],gold[2]],[gold[0],gold[1],["c","负面"]]][k];
+    const errors=[];
+    const links=gold.map(([id,label],i)=>{
+     const j=byId?rows.findIndex(x=>x[0]===id):i;
+     const match=rows[j],ok=match?.[0]===id&&match[1]===label;
+     if(!ok)errors.push(id);
+     const y=24+48*i,end=match?24+48*j:y;
+     return '<text x="2" y="'+(y+5)+'">'+id+' · '+label+'</text><path d="M74 '+y+' C120 '+y+' 146 '+end+' '+(match?196:134)+' '+end+'" class="'+(ok?'lit':'miss')+'"/>'+(match?'':'<text x="140" y="'+(y+5)+'">缺失</text>');
+    }).join('');
+    out.innerHTML='<div class="viz-pair"><small>真值</small><small>返回顺序</small></div><svg class="pair-chart" viewBox="0 0 272 144" role="img" aria-label="实线为编号与标签均一致，虚线为错配或漏答">'+links+rows.map(([id,label],j)=>'<text x="202" y="'+(29+j*48)+'">'+id+' · '+label+'</text>').join('')+'</svg>'+
+     block('编号和标签均正确 · '+(3-errors.length)+' / 3',errors.length?'待核对 '+errors.join('、'):'所有记录对齐')+
+     '<p>'+(byId?'按真值编号查找，漏答仍占分母。':'虚线可能来自配错行。先核对编号，再归因给模型。')+'</p>';
+   };root.onchange=update;update();
+  }
+ };
+ experiments["S6-E01"]={
+  title:"一条新记录，什么时候能留下来？",question:"假设文件库已有 2 行。先写入，分别尝试回滚、提交或直接关闭连接。再换成独立内存库。这里不连接本机数据库。",
+  controls:'<label>数据库 <select><option>文件</option><option>内存</option></select></label><div class="viz-actions"><button>插入一行</button><button>提交</button><button>回滚</button><button>关闭并重连</button><button>重置</button></div>',
+  wire(root,out){
+   let saved=2,pending=0;
+   const buttons=root.querySelectorAll("button");
+   const update=msg=>{
+    buttons[0].disabled=pending===1;
+    buttons[1].disabled=buttons[2].disabled=!pending;
+    out.innerHTML=block("当前连接可见",saved+pending+" 行")+tiles(Array.from({length:saved+pending},(_,i)=>i<saved?"已提交":"待提交"),i=>i>=saved)+'<p>'+msg+'</p>';
+   };
+   const reset=()=>{saved=2;pending=0;update("起始样本已经提交。")};
+   buttons[0].onclick=()=>{pending=1;update("刚写入的一行在本连接可见。")};
+   buttons[1].onclick=()=>{saved+=pending;pending=0;update("已提交。重连时还要看数据库本身能否保留。")};
+   buttons[2].onclick=()=>{pending=0;update("只撤销未提交的操作。")};
+   buttons[3].onclick=()=>{pending=0;const memory=root.querySelector("select").selectedIndex;if(memory)saved=0;update(memory?"原内存库随最后一个连接关闭。新库还需重新建表。":"重新打开同一文件，只有已提交的记录还在。")};
+   buttons[4].onclick=reset;root.onchange=reset;reset();
+  }
+ };
+ experiments["S7-E12"]={
+  title:"从一次请求看到哪几条记录被取走",question:"选第二页，再切换分区。比较总数与本页条数。这里另取七条混合分区的帖子，在浏览器模拟请求。",
+  controls:'<label>分区 <select><option>全部</option><option>AI</option><option>Python</option></select></label><label>每页 <select><option>2</option><option selected>3</option></select> 条</label><div class="viz-actions"><button>上一页</button><button>下一页</button></div>',
+  wire(root,out){
+   const [board,size]=root.querySelectorAll('select'),[prev,next]=root.querySelectorAll('button');
+   const records=[1,2,3,4,5,6,7];let page=1;
+   const update=()=>{
+    const rows=records.filter(n=>!board.selectedIndex||board.value===(n%2?'AI':'Python'));
+    const start=(page-1)*Number(size.value),items=rows.slice(start,start+Number(size.value));
+    prev.disabled=page===1;next.disabled=start+items.length>=rows.length;
+    const params=new URLSearchParams({page,size:size.value});if(board.selectedIndex)params.set('board',board.value);
+    out.innerHTML='<code>GET /api/posts?'+params.toString().replaceAll('&','&amp;')+'</code>'+
+      '<p>先筛选 · 奇数为 AI，偶数为 Python</p>'+tiles(records,i=>rows.includes(i+1))+
+      '<p>再分页 · 第 '+page+' 页，跳过 '+start+' 条</p>'+tiles(rows,i=>i>=start&&i<start+items.length)+
+      block('返回 · total = '+rows.length+'，当前 '+items.length+' 条','items 的编号 ['+items.join(', ')+']');
+   };
+   prev.onclick=()=>{page--;update()};next.onclick=()=>{page++;update()};root.onchange=()=>{page=1;update()};update();
+  }
+ };
+ sequence("S7-E16","两格缓存，第三次访问为何关键？","按 A、B、A、C 依次访问。试着关闭命中更新，观察哪一次淘汰变了。",'<label><input type="checkbox" checked> 命中时移到最近端</label>',4,(n,root)=>{
+  const pages=[..."ABAC"],arr=[],logs=[];
+  for(const page of pages.slice(0,n)){
+   const hit=arr.includes(page);
+   if(hit&&root.querySelector("input").checked)arr.splice(arr.indexOf(page),1);
+   if(!arr.includes(page))arr.push(page);
+   const old=arr.length>2?arr.shift():null;
+   logs.push(page+' · '+(hit?'命中':'缺失')+(old?'，淘汰 '+old:'')+' → ['+arr.join(', ')+']');
+  }
+  return tiles(pages,i=>i===n-1)+block(root.querySelector("input").checked?'最久未用 → 最近使用':'先进先出 · 按装入时间排列',(arr[0]||'空')+'　→　'+(arr[1]||'空'))+'<div class="viz-log">'+(logs.join('<br>')||'还没有访问记录。')+'</div>';
+ });
+ sequence("S7-E06","请求先发出，结果却晚回来","沿着时间轴看第三步和第四步。关掉版本检查，最后显示的是否还是用户想看的内容？",'<label><input type="checkbox" checked> 只接收最新请求</label>',4,(n,root)=>{
+  const events=["0 ms · 发出 A","100 ms · 发出 B","180 ms · B 返回","500 ms · A 返回"];
+  const safe=root.querySelector("input").checked;
+  return '<div class="viz-log">'+events.map((e,i)=>'<div class="'+(i===n-1?'lit':'')+'">'+(i<n?'✓ ':'· ')+e+'</div>').join('')+'</div>'+block('页面结果',n<3?'等待中':n===4&&!safe?'A · 旧结果覆盖了 B':'B · 最新查询')+(n===4&&safe?'A 的版本更早，忽略这次回写。':'');
+ });
+ experiments["S1-U06"]={
+  title:"相同次数，谁应该排在前面？",question:"先交换两个并列词的输入顺序，再开启第二排序条件。观察前两名是否还会变化。",
+  controls:'<label><input type="checkbox"> 先读到 model</label><label><input type="checkbox"> 同分再按词升序</label>',
+  wire(root,out){
+   const [swap,tie]=root.querySelectorAll("input");
+   const update=()=>{
+    const rows=[["python",2],["ai",1],["model",2]];
+    if(swap.checked)rows.reverse();
+    const sorted=rows.slice().sort((a,b)=>b[1]-a[1]||(tie.checked?a[0].localeCompare(b[0]):0));
+    out.innerHTML='<small>进入排序前</small>'+tiles(rows.map(r=>r[0]),()=>false)+'<p>↓ 比较键 · '+(tie.checked?'负次数，再比较词':'只比较负次数')+'</p>'+
+     tiles(sorted.map(([word,n])=>word+'<br><small>'+(-n)+(tie.checked?', '+word:'')+'</small>'),i=>i<2)+block('取前两项',sorted.slice(0,2).map(r=>r[0]).join(' → '));
+   };root.onchange=update;update();
+  }
+ };
+ experiments["S2-U07"]={
+  title:"读数没变，柱子为什么差这么多？",question:"比较 Python 的 12 和 AI 的 8。先看数值轴从零开始的长度，再把起点移到 6。",
+  controls:'<label><input type="checkbox"> 从 6 开始画</label><label><input type="checkbox"> 按数值降序</label>',
+  wire(root,out){
+   const [zoom,sort]=root.querySelectorAll("input");
+   const update=()=>{
+    const rows=[["Python",12],["AI",8],["Math",10]],base=zoom.checked?6:0;
+    if(sort.checked)rows.sort((a,b)=>b[1]-a[1]);
+    out.innerHTML='<small>数值轴 · '+base+' 到 12，单位为词</small>'+rows.map(([label,n])=>'<div class="viz-bar"><span>'+label+'</span><div class="weight-track"><span style="width:'+100*(n-base)/(12-base)+'%"></span></div><b>'+n+'</b></div>').join('')+
+     block("Python 与 AI 的柱长比",zoom.checked?"6 ÷ 2 = 3":"12 ÷ 8 = 1.5")+'<p>原始数量始终只相差 4 个词。'+(zoom.checked?'截断数值轴放大了视觉差异。':'从零开始能保留原来的倍数关系。')+'</p>';
+   };root.onchange=update;update();
+  }
+ };
+ experiments["S5-E01"]={
+  title:"把一个大矩阵换成两个小矩阵的乘积",question:"固定输入和输出都是 1024 维。先把秩翻倍，再试试 512，看看什么时候不再节省可训练参数。图中比较的是增量参数，原权重仍保留。",
+  controls:'<label>秩 r <select><option>4</option><option selected>8</option><option>16</option><option>128</option><option>512</option></select></label>',
+  wire(root,out){
+   const update=()=>{
+    const r=Number(root.querySelector("select").value),ratio=2*r/1024;
+    out.innerHTML='<div class="rank-pair"><div><span style="width:'+100*r/512+'%"></span></div> × <div><span style="height:'+100*r/512+'%"></span></div></div>'+
+     '<p>矩阵 B 为 1024 × '+r+'，矩阵 A 为 '+r+' × 1024。两块色带表示中间维度的相对变化，细线设有最小显示宽度。</p>'+
+     block('两个小矩阵总计', '2 × 1024 × '+r+' = '+2048*r)+'<div class="weight-track"><span style="width:'+100*ratio+'%"></span></div>'+
+     '<p>占原矩阵 '+(100*ratio).toFixed(2)+'%。'+(ratio===1?'已和全量更新一样多。':'这里只计这一个矩阵，不代表整个模型的显存占比。')+'</p>';
+   };root.onchange=update;update();
+  }
+ };
+ experiments["S7-E17"]={
+  title:"同样十条帖子，哪类被漏掉了？",question:"起点是全猜 Python。点任一方格切换它的预测类别。试着纠正一条 AI，再把一条 Python 改错，对比准确率与宏平均 F1。",
+  controls:'<button type="button">重置为全猜 Python</button>',
+  wire(root,out){
+   const pred=Array(10).fill(false);
+   const buttons=pred.map((_,i)=>{
+    const b=document.createElement("button");b.type="button";
+    b.onclick=()=>{pred[i]=!pred[i];update()};return b;
+   });
+   const grid=document.createElement("div");grid.className="post-grid";grid.append(...buttons);out.before(grid);
+   const update=()=>{
+    buttons.forEach((b,i)=>{
+     const actual=i>=8?"AI":"Py";
+     b.innerHTML='<small>'+(i+1)+' · '+actual+'</small>'+(pred[i]?"AI":"Py")+(pred[i]===(i>=8)?" ✓":" ×");
+     b.setAttribute("aria-pressed",String(pred[i]));
+    });
+    const tp=pred.slice(8).filter(Boolean).length,fp=pred.slice(0,8).filter(Boolean).length,tn=8-fp,fn=2-tp;
+    const ai=2*tp/(2*tp+fp+fn),py=2*tn/(2*tn+fp+fn);
+    out.innerHTML='<small>上行是真实类别，下行是预测。Py 指 Python。</small>'+block('正确 '+(tp+tn)+' / 10 · AI 漏报 '+fn+' · AI 误报 '+fp,'宏平均 F1 = '+((ai+py)/2).toFixed(3))+
+     '<p>AI 的 F1 为 '+(2*tp)+' / '+(2*tp+fp+fn)+' = '+ai.toFixed(3)+'。Python 的 F1 为 '+py.toFixed(3)+'。两个类别各占一半权重。</p>';
+   };root.querySelector("button").onclick=()=>{pred.fill(false);update()};update();
+  }
+ };
+ return {
+  render(id){
+   const ex=experiments[id];if(!ex)return "";
+   return '<figure class="figure teaching-demo concept-lab"><h3>'+ex.title+'</h3><p>'+ex.question+'</p>'+ex.controls+'<div class="viz-output" aria-live="polite"></div></figure>';
+  },
+  wire(id){
+   const root=document.querySelector(".concept-lab");
+   if(root)experiments[id].wire(root,root.querySelector(".viz-output"));
+  }
+ };
+})();
