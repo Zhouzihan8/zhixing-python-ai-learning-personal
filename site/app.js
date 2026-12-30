@@ -379,7 +379,7 @@ function ensurePythonWorker(report){
  pythonReady=new Promise((resolve,reject)=>{
   function start(backup){
    const status=message=>{if(report)report.textContent=message;else if(runVisible)$("run-status").textContent=message;};
-   status(backup?"正在从备用源加载 Python，最多等待 60 秒。":"正在加载浏览器 Python，代码尚未执行。首次加载可能需要几十秒。");
+   status(backup?"正在从备用源加载 Python，最多等待 60 秒。":"正在加载 Python，代码尚未执行。首次加载最多等 45 秒后切换备用源。");
    const worker=pythonWorker=new Worker("./pyodide-worker.js?v=runtime-1"+(backup?"&backup":""),{type:"module"});
    function fail(error){
     if(worker!==pythonWorker)return;
@@ -586,6 +586,7 @@ function clearPracticeResult(){
  $("practice-review").hidden=true;
 }
 function labDraftChanged(){
+ if(busy&&!current?.web)cancelPython();
  if(current?.web){clearPracticeResult();$("preview").hidden=true;$("run-status").textContent="已修改，点击预览更新页面。";return;}
  clearPracticeResult();
  if(!runVisible)return;
@@ -697,6 +698,7 @@ function show(id){
   id="S7-E"+redirect;
   history.replaceState(history.state,"","#"+id);
  }
+ if(busy&&!current?.web)cancelPython();
  lessonView++;
  runVisible=false;
  const topic=id.match(/\/topic-(\d+)$/);
@@ -734,7 +736,7 @@ function show(id){
   $("reading").innerHTML='<div class="eyebrow">'+current.id+' / '+stages[current.stage]+'</div><h1>'+esc(current.title)+'</h1><p class="lead">'+esc(current.lead)+'</p>'+lessonRoadmap(current)+'<div id="lesson-notes" class="prose" tabindex="-1">'+readingBody(current)+lessonExtras(current)+'</div>'+lessonWorkbench(current)+practiceGuide(current)+'<div id="lesson-self-check" class="check" tabindex="-1"><strong>合上讲义，试着解释</strong><p>'+esc(current.check)+'</p><details><summary>对照推理过程</summary><p>'+esc(current.checkReason)+'</p></details></div>'+progressPanel(current)+'<details class="sources"><summary>本课来源与使用边界</summary><p>框架和数据库项目请按本课说明在 VS Code 中运行。</p>'+current.sources.map(s=>'<a href="'+esc(s)+'" target="_blank" rel="noreferrer">'+esc(s)+'</a><br>').join("")+'</details><div class="paging"><button id="previous">← 上一课</button><button id="next">下一课 →</button></div>';
   $("reading").querySelectorAll(".topic-route a").forEach(link=>link.addEventListener("click",event=>{if(event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;event.preventDefault();scrollToLessonTopic(link.hash.split("/topic-")[1], "smooth");}));
  restoreProgressDraft();
- $("code").value=storage.get(current.id)??current.starter;$("stdin").value=storage.get(current.id+":stdin")??current.stdin??"";if($("undo-draft"))$("undo-draft").hidden=!storage.get(current.id+":draft-undo");$("expected").textContent=current.expected;$("task").textContent=current.task;$("hint").textContent=current.hint;$("solution-code").textContent=current.solution;$("solution-code").hidden=true;$("solution").setAttribute("aria-expanded","false");$("output").textContent="先预测，再运行代码。";$("run-status").textContent="代码草稿保存在此浏览器；每次运行使用新的临时目录。";files(current.files||{});
+ $("code").value=storage.get(current.id)??current.starter;$("stdin").value=storage.get(current.id+":stdin")??current.stdin??"";if($("undo-draft"))$("undo-draft").hidden=!storage.get(current.id+":draft-undo");$("expected").textContent=current.expected;$("task").textContent=current.task;$("hint").textContent=current.hint;$("solution-code").textContent=current.solution;$("solution-code").hidden=true;$("solution").setAttribute("aria-expanded","false");$("output").textContent="先预测，再运行代码。";$("run-status").textContent="草稿保存在此浏览器。首次运行需要联网加载 Python，无需开启本机同步。每次运行使用新的临时目录。";files(current.files||{});
  const elective=current.id.includes("-E");
  const sequence=current.stage==="S7"?course.filter(l=>l.stage==="S7"):elective?course.filter(l=>l.stage!=="S7"):course.filter(l=>!l.id.includes("-E"));
  const i=sequence.indexOf(current),previous=sequence[i-1],next=sequence[i+1];
@@ -835,11 +837,12 @@ async function run(){
  }
  catch(error){if(lessonView!==view||!runVisible)return;$("run-status").textContent=error.stopped?"已停止，可重新运行。":error.timeout?"执行超过 15 秒，已停止。长任务请在本机学习站或 VS Code 中运行。":"浏览器 Python 未能完成运行。可重试或复制代码到 VS Code 运行。";$("output").textContent=error.message||"浏览器 Python 运行器暂时不可用。"}finally{setRunBusy(false);}
 }
-$("stop-python").onclick=()=>{
+function cancelPython(){
  const error=new Error("已停止。");
  error.stopped=true;
  (stopPython||resetPythonWorker)(error);
-};
+}
+$("stop-python").onclick=cancelPython;
 $("run").onclick=run;$("reset").onclick=()=>{
  replaceLabDraft(current.starter,current.stdin||"");
  $("run-status").textContent=current.web?"已还原网页示例，点击预览。":"已还原初始实验。";
