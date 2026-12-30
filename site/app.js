@@ -373,23 +373,45 @@ async function saveProgress(action){
  }finally{progressSavePending=false;}
 }
 function resetPythonWorker(error){clearTimeout(pythonTimer);clearTimeout(loadTimer);pythonWorker?.terminate();pythonWorker=null;pythonReady=null;const request=pythonRequest;pythonRequest=null;if(request)request.reject(error||new Error("浏览器 Python 已重置。"));}
-function ensurePythonWorker(){
+let stopPython;
+function ensurePythonWorker(report){
  if(pythonReady)return pythonReady;
- pythonWorker=new Worker("./pyodide-worker.js?v=input-prompts",{type:"module"});
  pythonReady=new Promise((resolve,reject)=>{
-  pythonWorker.onmessage=event=>{
-   const data=event.data||{};
-   if(data.type==="ready"){clearTimeout(loadTimer);resolve();return;}
-   if(data.type==="fatal"){reject(new Error(data.error||"Pyodide 加载失败。"));resetPythonWorker();return;}
-   if(pythonRequest&&data.id===pythonRequest.id){clearTimeout(pythonTimer);const request=pythonRequest;pythonRequest=null;data.error?request.reject(new Error(data.error)):request.resolve(data.result);}
-  };
-  pythonWorker.onerror=event=>{const error=new Error(event.message||"浏览器 Python Worker 加载失败。");reject(error);resetPythonWorker(error);};
-  loadTimer=setTimeout(()=>{const error=new Error("首次加载 Pyodide 超时，请检查网络后重试。");reject(error);resetPythonWorker(error);},90000);
+  function start(backup){
+   const status=message=>{if(report)report.textContent=message;else if(runVisible)$("run-status").textContent=message;};
+   status(backup?"正在从备用源加载 Python，最多等待 60 秒。":"正在加载浏览器 Python，代码尚未执行。首次加载可能需要几十秒。");
+   const worker=pythonWorker=new Worker("./pyodide-worker.js?v=runtime-1"+(backup?"&backup":""),{type:"module"});
+   function fail(error){
+    if(worker!==pythonWorker)return;
+    clearTimeout(loadTimer);
+    if(!backup&&stopPython){
+     worker.terminate();
+     start(true);
+    }else{
+     stopPython=null;
+     reject(error);
+     resetPythonWorker(error);
+    }
+   }
+   stopPython=error=>{stopPython=null;fail(error);};
+   worker.onmessage=event=>{
+    if(worker!==pythonWorker)return;
+    const data=event.data||{};
+    if(data.type==="ready"){clearTimeout(loadTimer);stopPython=null;resolve();return;}
+    if(data.type==="fatal"){fail(new Error(data.error||"Python 环境加载失败。"));return;}
+    if(pythonRequest&&data.id===pythonRequest.id){clearTimeout(pythonTimer);const request=pythonRequest;pythonRequest=null;data.error?request.reject(new Error(data.error)):request.resolve(data.result);}
+   };
+   worker.onerror=event=>fail(new Error(event.message||"浏览器 Python 加载失败。"));
+   loadTimer=setTimeout(()=>fail(new Error("加载超时，请检查网络后重试。")),backup?60000:45000);
+  }
+  start(false);
  });
  return pythonReady;
 }
-async function executeInPythonWorker(payload){
- await ensurePythonWorker();
+async function executeInPythonWorker(payload,report){
+ await ensurePythonWorker(report);
+ if(report)report.textContent="正在检查…";
+ else if(runVisible)$("run-status").textContent="Python 正在执行…";
  return new Promise((resolve,reject)=>{
   const id=++pythonSeq;pythonRequest={id,resolve,reject};
   pythonTimer=setTimeout(()=>{const error=new Error("执行超过 15 秒，已停止。");error.timeout=true;resetPythonWorker(error);},15000);
@@ -555,6 +577,7 @@ window.transferTasks["S2-U05"]={
 function setRunBusy(running){
  busy=running;
  $("run").disabled=running;
+ $("stop-python").hidden=!running||!!current?.web;
  $("check-practice").disabled=running;
  $("check-transfer").disabled=running;
 }
@@ -587,7 +610,7 @@ async function checkPractice(transfer=false){
    const inputs={...lesson.files};
    if(example.text!==undefined)inputs["sample.txt"]=example.text;
    const submitted=example.suffix?code+"\n\n"+example.suffix:code;
-   const result=spec.probe?await testPreview(code,spec.probe):await executeInPythonWorker({id:lesson.id,code:submitted,stdin:example.stdin??stdin,files:inputs,hideInputPrompts:spec.hideInputPrompts});
+   const result=spec.probe?await testPreview(code,spec.probe):await executeInPythonWorker({id:lesson.id,code:submitted,stdin:example.stdin??stdin,files:inputs,hideInputPrompts:spec.hideInputPrompts},report);
    if(!sameDraft())return;
    const issue=result.exitCode===0?spec.check(result,example):
     (result.error||result.stderr||"程序运行失败").trim().split(/\r?\n/).at(-1);
@@ -621,7 +644,7 @@ async function checkPractice(transfer=false){
   if(passed===spec.cases.length)report.textContent+=transfer?"\n再自己构造一组容易出错的输入，解释预期。":"\n本次只核对指定样例。"+(window.transferTasks[lesson.id]?"展开下方「换数据」继续验证。":"试着解释上一步为什么有效。");
   $("practice-review").hidden=passed===spec.cases.length;
  }catch(error){
-  if(sameDraft())report.textContent=error.timeout?"检查超时。先用「运行 Python」定位卡住的位置。":"检查无法完成："+error.message+"。若浏览器无法加载 Python，可把当前代码复制到本机运行，再按本课检查说明核对输出。";
+  if(sameDraft())report.textContent=error.stopped?"已停止，可重新运行。":error.timeout?"检查超时。先用「运行 Python」定位卡住的位置。":"检查无法完成："+error.message+"。若浏览器无法加载 Python，可把当前代码复制到本机运行，再按本课检查说明核对输出。";
  }finally{setRunBusy(false);}
 }
 $("task").insertAdjacentHTML("afterend",
@@ -787,7 +810,6 @@ async function run(){
  if(current.web){previewWeb();return;}
  setRunBusy(true);
  runVisible=true;
- $("run-status").textContent="Python 正在执行…";
  $("output").textContent="";
  const view=lessonView,lesson=current,code=$("code").value,stdin=$("stdin").value;
  files(lesson.files||{});
@@ -811,8 +833,13 @@ async function run(){
   $("run-status").textContent=status;
   files(data.files||{});
  }
- catch(error){if(lessonView!==view||!runVisible)return;$("run-status").textContent=error.timeout?"执行超过 15 秒，已停止。长任务请在本机学习站或 VS Code 中运行。":"浏览器 Python 未能启动。首次运行需要访问 Pyodide CDN。网络受限时，可把当前代码复制到自己的 .py 文件，在本机 Python 或 VS Code 中运行。";$("output").textContent=error.message||"浏览器 Python 运行器暂时不可用。"}finally{setRunBusy(false);}
+ catch(error){if(lessonView!==view||!runVisible)return;$("run-status").textContent=error.stopped?"已停止，可重新运行。":error.timeout?"执行超过 15 秒，已停止。长任务请在本机学习站或 VS Code 中运行。":"浏览器 Python 未能完成运行。可重试或复制代码到 VS Code 运行。";$("output").textContent=error.message||"浏览器 Python 运行器暂时不可用。"}finally{setRunBusy(false);}
 }
+$("stop-python").onclick=()=>{
+ const error=new Error("已停止。");
+ error.stopped=true;
+ (stopPython||resetPythonWorker)(error);
+};
 $("run").onclick=run;$("reset").onclick=()=>{
  replaceLabDraft(current.starter,current.stdin||"");
  $("run-status").textContent=current.web?"已还原网页示例，点击预览。":"已还原初始实验。";

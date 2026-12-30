@@ -1,6 +1,9 @@
-import { loadPyodide } from "https://cdn.jsdelivr.net/pyodide/v314.0.7/full/pyodide.mjs";
-
-const pyodideReady = loadPyodide();
+const cdn = "https://cdn.jsdelivr.net/pyodide/v314.0.7/full/";
+const indexURL = new URL(self.location.href).searchParams.has("backup")
+  ? cdn : new URL("./runtime/", self.location.href).href;
+const pyodideReady = import(indexURL + "pyodide.mjs").then(({ loadPyodide }) =>
+  loadPyodide({ indexURL, packageBaseUrl: cdn })
+);
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 
