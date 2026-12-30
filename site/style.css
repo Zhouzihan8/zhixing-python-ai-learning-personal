@@ -267,3 +267,6 @@ body[data-stage] .prose h2,body[data-stage] .prose h3{color:var(--stage-ink)}
 .prob-row{display:grid;grid-template-columns:auto minmax(0,1fr) 5ch;align-items:center;gap:12px;margin:.6em 0;font-variant-numeric:tabular-nums}
 .prob-track{background:#e3ebe7;border-radius:4px;overflow:hidden}
 .prob-track span{display:block;height:16px;background:#357960}
+
+.lab.first-run #code{min-height:8em;height:8em}
+.lab.first-run #local-options summary{cursor:pointer;color:var(--accent);margin:12px 0}
